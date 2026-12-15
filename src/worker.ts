@@ -1,4 +1,4 @@
-import { chat, createRealtimeSession, generateImage, moderate, synthesizeSpeech, transcribe } from "./ai-router";
+import { chat, createRealtimeSession, generateImage, moderate, synthesizeSpeech, transcribe, webSearch } from "./ai-router";
 import { BudgetControlDO } from "./durable/budget-control";
 import { SessionBrainDO } from "./durable/session-brain";
 import type { AiMessage, Env, HeavyJob, SessionIdentity } from "./types";
@@ -396,6 +396,38 @@ async function handleChat(env: Env, request: Request, identity: SessionIdentity,
   }
 }
 
+async function handleAgentSearch(env: Env, request: Request, identity: SessionIdentity): Promise<Response> {
+  const body = await readJson(request);
+  const query = typeof body.query === "string" ? body.query.trim() : "";
+  if (!query || query.length > 2_000) {
+    return json({ error: "A search query between 1 and 2000 characters is required." }, 400);
+  }
+  await checkTurnstile(env, request, body);
+  await assertFeature(env, "webSearch");
+  await consumeIpRateLimit(env, request);
+  await moderate(env, query);
+  if (!env.OPENAI_API_KEY) {
+    return json({ error: "Web search requires OPENAI_API_KEY. Chat remains available through Workers AI." }, 503);
+  }
+
+  const messages: AiMessage[] = [{ role: "user", content: query }];
+  const estimatedCost = await estimateChatCost(env, { provider: "openai", maxTokens: 1_200 }, messages);
+  const reservationId = await reserveAi(env, identity, estimatedCost + 10_000);
+  try {
+    await settleAi(env, identity, reservationId, "execute");
+    const summary = await webSearch(env, query);
+    if (!summary) {
+      await settleAi(env, identity, reservationId, "release");
+      return json({ error: "Web search requires OPENAI_API_KEY." }, 503);
+    }
+    await settleAi(env, identity, reservationId, "settle");
+    return json({ success: true, summary });
+  } catch (error) {
+    await settleAi(env, identity, reservationId, "release");
+    throw error;
+  }
+}
+
 async function assertFeature(env: Env, feature: string): Promise<void> {
   const flags = await env.CONFIG.get<Record<string, boolean>>("feature_flags", { type: "json" });
   if (flags?.[feature] === false) {
@@ -522,7 +554,7 @@ async function handleApi(request: Request, env: Env, identity: SessionIdentity):
     return json(session);
   }
   const agentSearch = path.match(/^\/api\/agent\/([^/]+)\/search$/);
-  if (agentSearch && request.method === "POST") return json({ error: "Web search is not available in the configured Workers AI model set." }, 501);
+  if (agentSearch && request.method === "POST") return handleAgentSearch(env, request, identity);
 
   if (path === "/api/media/generate-image" && request.method === "POST") return handleImage(env, request, identity);
   if (path === "/api/jobs" && request.method === "POST") {

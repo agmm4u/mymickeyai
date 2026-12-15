@@ -37,7 +37,7 @@ the `mymickey-api` Worker handles `/api/*`.
 | `POST /api/audio/transcribe` | Transcribe audio with Workers AI. |
 | `POST /api/tts` | Uses OpenAI Gateway TTS when its key is configured. |
 | `POST /api/agent/:id/realtime/token` | Uses OpenAI Realtime when configured; enhanced voice falls back to browser speech and Workers AI chat. |
-| `POST /api/agent/:id/search` | Returns `501` until a search provider/index is configured. |
+| `POST /api/agent/:id/search` | OpenAI Responses web search through AI Gateway; requires `OPENAI_API_KEY`, otherwise returns `503` and chat remains available. |
 | `GET /api/status/analytics` | D1-backed request totals, success rate, response time, and active sessions. |
 | `GET /api/og-preview` | Safe metadata response; arbitrary URLs are not fetched. |
 
@@ -56,7 +56,7 @@ GitHub Actions secrets.
 | `NEXT_PUBLIC_MAX_FILE_SIZE` | Frontend upload limit in MiB. | Pages production and preview build variables. |
 | `CLOUDFLARE_API_TOKEN` | CI deploys Workers and applies D1 migrations. | GitHub repository secret; do not set as a Pages variable. |
 | `SESSION_SIGNING_KEY` | Optional HMAC signing secret; when absent the API initializes a persistent key in `BudgetControlDO`. | API Worker secret. |
-| `OPENAI_API_KEY` | OpenAI chat routing, TTS, and Realtime voice. Realtime/TTS remain unavailable until configured. | API Worker secret. |
+| `OPENAI_API_KEY` | OpenAI chat routing, web search, TTS, and Realtime voice. These provider features remain unavailable until configured. | API Worker secret. |
 | `GEMINI_API_KEY` | Optional Gemini chat provider. | API Worker secret. |
 | `ANTHROPIC_API_KEY` | Optional Anthropic chat provider. | API Worker secret. |
 | `XAI_API_KEY` | Optional xAI chat provider. | API Worker secret. |
