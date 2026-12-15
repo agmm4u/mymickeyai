@@ -8,6 +8,7 @@
  */
 
 import { SettingsState, CanvasState } from '../types';
+import { readApiJson } from '@/lib/api-json';
 
 // API Base URL - uses Next.js API routes
 const API_BASE = '/api';
@@ -51,7 +52,7 @@ export const sendMessage = async (
 
     // Handle rate limit
     if (response.status === 429) {
-      const error = await response.json();
+      const error = await readApiJson<{ message?: string }>(response);
       return {
         text: `⚠️ Rate limit reached. ${error.message || 'Please wait 30 minutes.'}`,
         provider: 'system',
@@ -63,12 +64,17 @@ export const sendMessage = async (
 
     // Handle other errors
     if (!response.ok) {
-      const error = await response.json();
+      const error = await readApiJson<{ message?: string }>(response);
       throw new Error(error.message || `Server error: ${response.status}`);
     }
 
     // Success
-    const data = await response.json();
+    const data = await readApiJson<{
+      response?: string;
+      provider?: string;
+      durationMs?: number;
+      remaining?: number;
+    }>(response);
     
     return {
       text: data.response || 'No response received.',
@@ -77,14 +83,15 @@ export const sendMessage = async (
       remaining: data.remaining,
     };
 
-  } catch (error: any) {
+  } catch (error) {
     console.error('Chat Service Error:', error);
+    const message = error instanceof Error ? error.message : 'Unable to reach server. Check your connection.';
     
     return {
-      text: `❌ Connection error: ${error.message || 'Unable to reach server. Check your connection.'}`,
+      text: `❌ Connection error: ${message}`,
       provider: 'error',
       durationMs: 0,
-      error: error.message,
+      error: message,
     };
   }
 };

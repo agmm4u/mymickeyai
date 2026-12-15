@@ -1,5 +1,6 @@
 export interface Env {
   AI: Ai;
+  DB: D1Database;
   SESSION_BRAIN: DurableObjectNamespace;
   BUDGET_CONTROL: DurableObjectNamespace;
   FILES: R2Bucket;

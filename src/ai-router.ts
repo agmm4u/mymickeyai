@@ -268,6 +268,59 @@ export async function transcribe(env: Env, audio: ArrayBuffer): Promise<unknown>
   return aiRun(env, model, { audio: [...new Uint8Array(audio)] });
 }
 
+export async function synthesizeSpeech(env: Env, text: string, voice = "alloy"): Promise<Response | null> {
+  if (!env.OPENAI_API_KEY) return null;
+  const response = await fetch(gatewayUrl(env, "openai/v1/audio/speech"), {
+    method: "POST",
+    headers: {
+      "Content-Type": "application/json",
+      Authorization: `Bearer ${env.OPENAI_API_KEY}`,
+    },
+    body: JSON.stringify({ model: "gpt-4o-mini-tts", input: text, voice, response_format: "mp3" }),
+  });
+  if (!response.ok) throw new Error(`Speech provider returned ${response.status}.`);
+  if (!response.body) throw new Error("Speech provider returned an empty audio response.");
+  return new Response(response.body, {
+    headers: { "Content-Type": response.headers.get("Content-Type") || "audio/mpeg", "Cache-Control": "private, no-store" },
+  });
+}
+
+export async function createRealtimeSession(
+  env: Env,
+  instructions: string,
+): Promise<{ token: string; wsUrl: string } | null> {
+  if (!env.OPENAI_API_KEY) return null;
+  const response = await fetch(gatewayUrl(env, "openai/v1/realtime/client_secrets"), {
+    method: "POST",
+    headers: {
+      "Content-Type": "application/json",
+      Authorization: `Bearer ${env.OPENAI_API_KEY}`,
+    },
+    body: JSON.stringify({
+      session: {
+        type: "realtime",
+        model: "gpt-realtime",
+        instructions: instructions.slice(0, 20_000),
+        audio: { output: { voice: "alloy" } },
+      },
+    }),
+  });
+  if (!response.ok) throw new Error(`Realtime provider returned ${response.status}.`);
+  const result = await response.json() as {
+    value?: string;
+    client_secret?: { value?: string };
+    model?: string;
+    session?: { model?: string };
+  };
+  const token = result.value || result.client_secret?.value;
+  if (!token) throw new Error("Realtime provider returned no ephemeral client token.");
+  const model = result.session?.model || result.model || "gpt-realtime";
+  return {
+    token,
+    wsUrl: `wss://api.openai.com/v1/realtime?model=${encodeURIComponent(model)}`,
+  };
+}
+
 export function normalizeProviderResponse(provider: Provider, data: any): string {
   if (provider === "anthropic") return data.content?.map((item: any) => item.text || "").join("") || "";
   if (provider === "gemini") return data.candidates?.[0]?.content?.parts?.map((part: any) => part.text || "").join("") || "";

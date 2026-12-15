@@ -52,6 +52,7 @@ import { useAuth } from '@/contexts/AuthContext';
 import { useSubscriptions } from '@/contexts/SubscriptionContext';
 // Image import removed — using native <img> for external URLs (DALL-E, S3) to avoid Next.js proxy issues
 import { FormattedTime } from '@/components/FormattedDateTime';
+import { readApiJson } from '@/lib/api-json';
 import { FileOperationsPanel, detectLanguage } from './FilePreviewPanel';
 import type { FileOperation } from './FilePreviewPanel';
 import type { ResearchTab } from './ResearchPanel';
@@ -91,6 +92,93 @@ interface ChatAttachment {
   data?: string;
 }
 
+interface PersistedMessage {
+  id: string;
+  role: 'user' | 'assistant' | 'system';
+  content: string;
+  timestamp?: string | number;
+  createdAt?: string | number;
+  isPinned?: boolean;
+  isSaved?: boolean;
+  metadata?: {
+    fileOperations?: Array<{
+      tool?: string;
+      filename?: string;
+      path?: string;
+      folder?: string;
+      content?: string;
+      language?: string;
+    }>;
+  };
+}
+
+interface PersistedChatSession {
+  id: string;
+  name: string;
+  messages?: PersistedMessage[];
+  lastMessage?: string;
+  messageCount?: number;
+  updatedAt?: string | number;
+  createdAt?: string | number;
+  isPinned?: boolean;
+  isArchived?: boolean;
+}
+
+interface UserPreferencesResponse {
+  success?: boolean;
+  data?: {
+    chatHistory?: { neural_sessions?: ChatSession[] };
+    messageFeedback?: Record<string, 'up' | 'down' | null>;
+    agentSettings?: Record<string, Partial<AgentSettings>>;
+  };
+}
+
+interface SessionResponse {
+  success?: boolean;
+  session?: PersistedChatSession;
+}
+
+interface SessionsResponse {
+  success?: boolean;
+  sessions?: PersistedChatSession[];
+}
+
+interface CreateSessionResponse {
+  success?: boolean;
+  session?: { id: string; name: string; updatedAt?: string | number };
+}
+
+interface UploadPresignResponse {
+  uploadUrl: string;
+  fileUrl: string;
+  fileId?: string;
+  message?: string;
+}
+
+interface ImageGenerationResponse {
+  success?: boolean;
+  url?: string;
+  data?: Array<{ url?: string }>;
+  revisedPrompt?: string;
+  revised_prompt?: string;
+  error?: string;
+}
+
+interface SearchResponse {
+  success?: boolean;
+  summary?: string;
+}
+
+interface SavedMessagesResponse {
+  success?: boolean;
+  messages?: Array<{ id: string }>;
+}
+
+interface ApiErrorResponse {
+  error?: string;
+  message?: string;
+}
+
 export interface AgentChatConfig {
   id: string;
   name: string;
@@ -110,7 +198,8 @@ export interface AgentChatConfig {
       | 'xai'
       | 'huggingface'
       | 'groq'
-      | 'cerebras';
+      | 'cerebras'
+      | 'workers-ai';
     fallbacks: string[];
     model: string;
     reasoning?: string;
@@ -142,7 +231,7 @@ const extractTextFromChildren = (children: React.ReactNode): string => {
     return children.map(extractTextFromChildren).join('');
   }
   if (children && typeof children === 'object' && 'props' in children) {
-    const element = children as React.ReactElement;
+    const element = children as React.ReactElement<{ children?: React.ReactNode }>;
     return extractTextFromChildren(element.props?.children);
   }
   return '';
@@ -867,7 +956,7 @@ export default function UniversalAgentChat({ agent }: UniversalAgentChatProps) {
       try {
         const res = await fetch('/api/user/memory', { credentials: 'include' });
         if (res.ok) {
-          const json = await res.json();
+          const json = await readApiJson<{ success?: boolean; data?: Partial<MemorySettings> }>(res);
           if (json.success && json.data) {
             const dbSettings: MemorySettings = {
               enabled: json.data.enabled ?? true,
@@ -1247,7 +1336,7 @@ export default function UniversalAgentChat({ agent }: UniversalAgentChatProps) {
         try {
           const res = await fetch('/api/user/preferences', { credentials: 'include' });
           if (res.ok) {
-            const json = await res.json();
+            const json = await readApiJson<UserPreferencesResponse>(res);
             if (json.success && json.data?.agentSettings?.[agent.id]) {
               const dbSettings = json.data.agentSettings[agent.id];
               const { provider: _p, model: _m, ...safeSettings } = dbSettings;
@@ -1432,7 +1521,7 @@ export default function UniversalAgentChat({ agent }: UniversalAgentChatProps) {
           credentials: 'include',
         });
         if (!resp.ok) return;
-        const data = await resp.json();
+        const data = await readApiJson<SessionResponse>(resp);
         if (data.success && data.session) {
           let msgs = (data.session.messages || []).map((msg: any) => {
             const base: any = {
@@ -1543,11 +1632,12 @@ export default function UniversalAgentChat({ agent }: UniversalAgentChatProps) {
       });
 
       if (response.ok) {
-        const data = await response.json();
-        if (data.success && data.sessions.length > 0) {
+        const data = await readApiJson<SessionsResponse>(response);
+        const apiSessions = data.sessions || [];
+        if (data.success && apiSessions.length > 0) {
           // Deduplicate sessions by id (in case of any DB-level duplicates)
           const seen = new Set<string>();
-          const formattedSessions = data.sessions
+          const formattedSessions = apiSessions
             .filter((session: any) => {
               if (seen.has(session.id)) return false;
               seen.add(session.id);
@@ -1728,7 +1818,7 @@ export default function UniversalAgentChat({ agent }: UniversalAgentChatProps) {
         console.error('Failed to create session');
         return;
       }
-      const data = await resp.json();
+      const data = await readApiJson<CreateSessionResponse>(resp);
       if (data.success && data.session) {
         // Create welcome message for new session
         const welcomeMessage: Message = {
@@ -2584,7 +2674,7 @@ export default function UniversalAgentChat({ agent }: UniversalAgentChatProps) {
           if (!presignResp.ok) {
             let reason = 'Upload not allowed';
             try {
-              const body = await presignResp.json();
+              const body = await readApiJson<{ message?: string }>(presignResp.clone());
               reason = body.message || reason;
             } catch {
               reason = await presignResp.text() || reason;
@@ -2593,7 +2683,7 @@ export default function UniversalAgentChat({ agent }: UniversalAgentChatProps) {
             continue;
           }
 
-          const { uploadUrl, fileUrl } = await presignResp.json();
+          const { uploadUrl, fileUrl } = await readApiJson<UploadPresignResponse>(presignResp);
 
           const uploadResp = await fetch(uploadUrl, {
             method: 'PUT',
@@ -2938,7 +3028,7 @@ export default function UniversalAgentChat({ agent }: UniversalAgentChatProps) {
 
   // Core message sending function - used by both typed input and voice
   const sendMessageWithText = useCallback(
-    async (messageText: string, messageAttachments: ChatAttachment[] = [], mode: 'chat' | 'images' | 'code' | 'search' = 'chat') => {
+    async (messageText: string, messageAttachments: ChatAttachment[] = [], mode: 'chat' | 'images' | 'code' | 'search' | 'video' = 'chat') => {
       if (!messageText.trim() && messageAttachments.length === 0) return;
       if (!activeSession || isLoading) return;
 
@@ -2965,16 +3055,17 @@ export default function UniversalAgentChat({ agent }: UniversalAgentChatProps) {
             }),
           });
           if (resp.ok) {
-            const data = await resp.json();
+            const data = await readApiJson<CreateSessionResponse>(resp);
             if (data.success && data.session) {
-              sessionIdToUse = data.session.id;
+              const createdSession = data.session;
+              sessionIdToUse = createdSession.id;
               // Update local session with the DB ID and topic-based name
               setSessions((prev) =>
                 prev.map((s) =>
-                  s.id === activeSession.id ? { ...s, id: data.session.id, name: topicTitle } : s
+                  s.id === activeSession.id ? { ...s, id: createdSession.id, name: topicTitle } : s
                 )
               );
-              setActiveSessionId(data.session.id);
+              setActiveSessionId(createdSession.id);
             }
           }
         } catch (err) {
@@ -3065,7 +3156,7 @@ export default function UniversalAgentChat({ agent }: UniversalAgentChatProps) {
             credentials: 'include',
             body: JSON.stringify({ prompt: messageText, size: '1024x1024', quality: 'standard', style: 'vivid' }),
           });
-          const imgData = await imgRes.json();
+          const imgData = await readApiJson<ImageGenerationResponse>(imgRes);
           if (imgData.success) {
             const imageUrl = imgData.url || imgData.data?.[0]?.url || '';
             const revisedPrompt = imgData.revisedPrompt || imgData.revised_prompt || '';
@@ -3087,7 +3178,7 @@ export default function UniversalAgentChat({ agent }: UniversalAgentChatProps) {
             credentials: 'include',
             body: JSON.stringify({ query: messageText, agentId: agent.id }),
           });
-          const searchData = await searchRes.json();
+          const searchData = await readApiJson<SearchResponse>(searchRes);
           if (searchData.success && searchData.summary) {
             modeContext = `[SEARCH_RESULTS]\n${searchData.summary}\n[/SEARCH_RESULTS]\n\nAbove are fresh web search results for the user's query. Synthesize these results into a comprehensive, well-structured answer. Cite sources where relevant. Add your own analysis and context from the conversation history.`;
           } else {
@@ -3162,7 +3253,7 @@ export default function UniversalAgentChat({ agent }: UniversalAgentChatProps) {
         });
 
         if (!response.ok) {
-          const data = await response.json();
+          const data = await readApiJson<ApiErrorResponse>(response);
           throw new Error(data.error || 'Failed to send message');
         }
 
@@ -3387,9 +3478,9 @@ export default function UniversalAgentChat({ agent }: UniversalAgentChatProps) {
               );
               if (saveResp.ok) {
                 // Sync DB IDs back into local state so pin/save uses correct IDs
-                const saveData = await saveResp.json();
-                if (saveData.success && saveData.messages?.length > 0) {
-                  const dbMessages = saveData.messages;
+                const saveData = await readApiJson<SavedMessagesResponse>(saveResp);
+                const dbMessages = saveData.messages || [];
+                if (saveData.success && dbMessages.length > 0) {
                   // Map: local IDs in order → DB IDs in order (user first, then assistant)
                   const idMap: Record<string, string> = {};
                   let idx = 0;
@@ -3939,6 +4030,7 @@ export default function UniversalAgentChat({ agent }: UniversalAgentChatProps) {
                       components={{
                         // Custom image renderer with download button and modal preview
                         img({ src, alt, ...props }) {
+                          if (typeof src !== 'string') return null;
                           const handleDownload = async (
                             e: React.MouseEvent
                           ) => {

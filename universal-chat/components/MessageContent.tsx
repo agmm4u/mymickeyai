@@ -5,6 +5,7 @@ import ReactMarkdown from 'react-markdown';
 import remarkGfm from 'remark-gfm';
 import rehypeHighlight from 'rehype-highlight';
 import { ChevronDown, ChevronRight, Copy, Check, ExternalLink, Globe, Image as ImageIcon, Video, Play } from 'lucide-react';
+import { readApiJson } from '@/lib/api-json';
 
 // ─── URL regex: match http(s) URLs in message text ───
 const URL_REGEX = /https?:\/\/[^\s<>"')\]]+/g;
@@ -228,7 +229,7 @@ function URLPreviewCard({ url }: { url: string }) {
       try {
         const res = await fetch(`/api/og-preview?url=${encodeURIComponent(url)}`);
         if (!res.ok) throw new Error('fetch failed');
-        const data = await res.json();
+        const data = await readApiJson<Pick<OGData, 'title' | 'description' | 'image' | 'siteName' | 'url'>>(res);
         if (!cancelled) {
           setOg({ ...data, url, loading: false, error: false });
         }
@@ -356,7 +357,7 @@ const MessageContent: React.FC<MessageContentProps> = ({ text }) => {
             const isInline = !className && typeof children === 'string' && !children.includes('\n');
             if (isInline) {
               return (
-                <code className="bg-gray-800/60 text-cyan-300 px-1.5 py-0.5 rounded text-[11px] font-mono border border-gray-700/30" {...props}>
+                <code className="bg-gray-800/60 text-cyan-300 px-1.5 py-0.5 rounded text-[11px] font-mono border border-gray-700/30">
                   {children}
                 </code>
               );
@@ -365,6 +366,7 @@ const MessageContent: React.FC<MessageContentProps> = ({ text }) => {
           },
           // Collapsible images
           img({ src, alt }) {
+            if (typeof src !== 'string') return null;
             return <CollapsibleImage src={src} alt={alt} />;
           },
           // Style links

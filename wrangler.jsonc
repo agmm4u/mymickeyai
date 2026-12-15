@@ -14,6 +14,14 @@
   "ai": {
     "binding": "AI"
   },
+  "d1_databases": [
+    {
+      "binding": "DB",
+      "database_name": "mymickey-db",
+      "database_id": "0980ba6f-649c-407f-9c93-ccb1c458dd7d",
+      "migrations_dir": "migrations"
+    }
+  ],
   "durable_objects": {
     "bindings": [
       {

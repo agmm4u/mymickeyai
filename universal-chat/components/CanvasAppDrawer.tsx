@@ -11,23 +11,18 @@ const CanvasAppDrawer: React.FC<CanvasAppDrawerProps> = ({ isOpen, onClose }) =>
   const [isLoading, setIsLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
 
-  // Set canvas-studio URL when drawer opens
-  // Uses NEXT_PUBLIC_CANVAS_STUDIO_URL env var; falls back to production URL
   useEffect(() => {
     if (!isOpen) return;
-    
-    const CANVAS_STUDIO_URL = process.env.NEXT_PUBLIC_CANVAS_STUDIO_URL || 'https://studio.onelastai.co';
-    
+
     setIsLoading(true);
     setError(null);
-    
-    // Just set the URL directly - the iframe will show an error if it's not running
-    // This avoids CSP issues with fetch detection
-    setTimeout(() => {
-      setCanvasAppUrl(CANVAS_STUDIO_URL);
+
+    const timer = setTimeout(() => {
+      setCanvasAppUrl(`${window.location.origin}/canvas/`);
       setIsLoading(false);
-    }, 500); // Small delay for UX
-    
+    }, 500);
+
+    return () => clearTimeout(timer);
   }, [isOpen]);
 
   // Handle escape key to close
@@ -44,7 +39,7 @@ const CanvasAppDrawer: React.FC<CanvasAppDrawerProps> = ({ isOpen, onClose }) =>
   // Communicate with iframe to handle close
   useEffect(() => {
     const handleMessage = (event: MessageEvent) => {
-      if (event.data === 'close-canvas-drawer') {
+      if (event.origin === window.location.origin && event.data === 'close-canvas-drawer') {
         onClose();
       }
     };

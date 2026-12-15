@@ -9,15 +9,11 @@ import NavigationDrawer from './components/NavigationDrawer';
 import CanvasAppDrawer from './components/CanvasAppDrawer';
 import Overlay from './components/Overlay';
 import Footer from './components/Footer';
-import { deviceTracker } from '../../services/deviceTrackingService';
+import { deviceTracker } from '../services/deviceTrackingService';
 import { ChatSession, Message, SettingsState, NavItem, CanvasState, WorkspaceMode } from './types';
 import { DEFAULT_SETTINGS, NEURAL_PRESETS } from './constants';
 import { streamMessage, formatConversationHistory } from './services/chatService';
-
-// Gemini Live types (dynamically imported when needed)
-type GoogleGenAIType = any;
-type ModalityType = any;
-type LiveServerMessageType = any;
+import { readApiJson } from '@/lib/api-json';
 
 const App: React.FC = () => {
   // UI State
@@ -32,12 +28,9 @@ const App: React.FC = () => {
   const [isLiveActive, setIsLiveActive] = useState(false);
   const [sttTranscript, setSttTranscript] = useState('');
 
-  // Gemini Live & STT Refs
+  // Browser speech recognition and live voice state
   const recognitionRef = useRef<any>(null);
   const liveSessionRef = useRef<any>(null);
-  const audioContextRef = useRef<AudioContext | null>(null);
-  const sourcesRef = useRef<Set<AudioBufferSourceNode>>(new Set());
-  const nextStartTimeRef = useRef<number>(0);
 
   // Default session for SSR and first load
   // Use static timestamp to avoid hydration mismatch
@@ -63,6 +56,7 @@ const App: React.FC = () => {
 
   // DB-backed message feedback (like/dislike)
   const [messageFeedback, setMessageFeedback] = useState<Record<string, 'up' | 'down' | null>>({});
+  const [uiFlags, setUiFlags] = useState<Record<string, boolean>>({});
 
   // Load from DB on client-side mount, and fix initial timestamp
   useEffect(() => {
@@ -71,7 +65,14 @@ const App: React.FC = () => {
         try {
           const res = await fetch('/api/user/preferences', { credentials: 'include' });
           if (res.ok) {
-            const json = await res.json();
+            const json = await readApiJson<{
+              success?: boolean;
+              data?: {
+                chatHistory?: { neural_sessions?: ChatSession[] };
+                messageFeedback?: Record<string, 'up' | 'down' | null>;
+                uiFlags?: Record<string, boolean>;
+              };
+            }>(res);
             if (json.success && json.data?.chatHistory?.neural_sessions) {
               setSessions(json.data.chatHistory.neural_sessions);
             }
@@ -122,7 +123,7 @@ const App: React.FC = () => {
 
   const activeSession = sessions.find(s => s.active) || sessions[0];
 
-  const handleSend = async (text: string) => {
+  const handleSend = async (text: string, speakResponse = false) => {
     if (isThinking) return;
 
     const timestamp = new Date().toLocaleTimeString();
@@ -152,18 +153,26 @@ const App: React.FC = () => {
       s.active ? { ...s, messages: [...s.messages, agentMsg] } : s
     ));
 
+    let responseText = '';
     await streamMessage(
       text,
       activeSession.settings,
       history,
       (token) => {
+        responseText += token;
         setSessions(prev => prev.map(s =>
           s.active
             ? { ...s, messages: s.messages.map(m => m.id === agentMsgId ? { ...m, text: m.text + token } : m) }
             : s
         ));
       },
-      () => setIsThinking(false),
+      () => {
+        setIsThinking(false);
+        if (speakResponse && responseText.trim() && 'speechSynthesis' in window) {
+          window.speechSynthesis.cancel();
+          window.speechSynthesis.speak(new SpeechSynthesisUtterance(responseText));
+        }
+      },
       (err) => {
         setSessions(prev => prev.map(s =>
           s.active
@@ -210,6 +219,7 @@ const App: React.FC = () => {
   };
 
   const toggleSTT = () => {
+    if (isLiveActive) return;
     if (isRecordingSTT) {
       recognitionRef.current?.stop();
       setIsRecordingSTT(false);
@@ -244,98 +254,50 @@ const App: React.FC = () => {
     }
   };
 
-  const toggleLive = async () => {
+  const toggleLive = () => {
     if (isLiveActive) {
-      liveSessionRef.current?.close();
+      liveSessionRef.current?.stop?.();
+      liveSessionRef.current = null;
+      window.speechSynthesis?.cancel();
       setIsLiveActive(false);
-    } else {
-      // Dynamic import of @google/genai — only loaded when Live Mode is triggered
-      let GoogleGenAI: any, Modality: any;
-      try {
-        const genai = await import('@google/genai');
-        GoogleGenAI = genai.GoogleGenAI;
-        Modality = genai.Modality;
-      } catch {
-        alert('Gemini Live Mode requires @google/genai package. Feature not available.');
-        return;
+      return;
+    }
+
+    const SpeechRecognition = (window as any).SpeechRecognition || (window as any).webkitSpeechRecognition;
+    if (!SpeechRecognition) {
+      alert('Live voice requires browser speech recognition. You can still use the microphone button to dictate.');
+      return;
+    }
+
+    const recognition = new SpeechRecognition();
+    recognition.continuous = true;
+    recognition.interimResults = false;
+    recognition.lang = 'en-US';
+    recognition.onresult = (event: any) => {
+      for (let index = event.resultIndex; index < event.results.length; index += 1) {
+        const result = event.results[index];
+        if (result.isFinal && result[0]?.transcript?.trim()) {
+          void handleSend(result[0].transcript.trim(), true);
+        }
       }
-      
-      const ai = new GoogleGenAI({ apiKey: process.env.NEXT_PUBLIC_GEMINI_API_KEY || '' });
-      setIsLiveActive(true);
-
-      // Audio setup
-      const inputCtx = new (window.AudioContext || (window as any).webkitAudioContext)({ sampleRate: 16000 });
-      const outputCtx = new (window.AudioContext || (window as any).webkitAudioContext)({ sampleRate: 24000 });
-      audioContextRef.current = outputCtx;
-
-      try {
-        const stream = await navigator.mediaDevices.getUserMedia({ audio: true });
-        const sessionPromise = ai.live.connect({
-          model: 'gemini-2.5-flash-native-audio-preview-09-2025',
-          callbacks: {
-            onopen: () => {
-              const source = inputCtx.createMediaStreamSource(stream);
-              const scriptProcessor = inputCtx.createScriptProcessor(4096, 1, 1);
-              scriptProcessor.onaudioprocess = (e) => {
-                const inputData = e.inputBuffer.getChannelData(0);
-                const l = inputData.length;
-                const int16 = new Int16Array(l);
-                for (let i = 0; i < l; i++) int16[i] = inputData[i] * 32768;
-                
-                const binary = new Uint8Array(int16.buffer);
-                // Fix: Implemented manual audio encoding following GenAI SDK guidelines
-                let bStr = '';
-                for (let i = 0; i < binary.length; i++) bStr += String.fromCharCode(binary[i]);
-                const base64 = btoa(bStr);
-
-                sessionPromise.then(session => {
-                  session.sendRealtimeInput({ media: { data: base64, mimeType: 'audio/pcm;rate=16000' } });
-                });
-              };
-              source.connect(scriptProcessor);
-              // Do NOT connect scriptProcessor to destination — that would route mic to speakers (echo)
-            },
-            onmessage: async (message: any) => {
-              const base64 = message.serverContent?.modelTurn?.parts?.[0]?.inlineData?.data;
-              if (base64) {
-                // Fix: Implemented manual audio decoding following GenAI SDK guidelines
-                const binStr = atob(base64);
-                const bytes = new Uint8Array(binStr.length);
-                for (let i = 0; i < binStr.length; i++) bytes[i] = binStr.charCodeAt(i);
-                
-                const dataInt16 = new Int16Array(bytes.buffer);
-                const buffer = outputCtx.createBuffer(1, dataInt16.length, 24000);
-                const channelData = buffer.getChannelData(0);
-                for (let i = 0; i < dataInt16.length; i++) channelData[i] = dataInt16[i] / 32768.0;
-
-                const source = outputCtx.createBufferSource();
-                source.buffer = buffer;
-                source.connect(outputCtx.destination);
-                
-                nextStartTimeRef.current = Math.max(nextStartTimeRef.current, outputCtx.currentTime);
-                source.start(nextStartTimeRef.current);
-                nextStartTimeRef.current += buffer.duration;
-                sourcesRef.current.add(source);
-              }
-              if (message.serverContent?.interrupted) {
-                sourcesRef.current.forEach(s => s.stop());
-                sourcesRef.current.clear();
-                nextStartTimeRef.current = 0;
-              }
-            },
-            onclose: () => setIsLiveActive(false),
-            onerror: () => setIsLiveActive(false)
-          },
-          config: {
-            responseModalities: [Modality.AUDIO],
-            systemInstruction: activeSession.settings.customPrompt
-          }
-        });
-        liveSessionRef.current = await sessionPromise;
-      } catch (err) {
-        console.error("Live failed:", err);
+    };
+    recognition.onerror = (event: any) => {
+      console.error('Live voice recognition failed', event.error);
+      setIsLiveActive(false);
+    };
+    recognition.onend = () => {
+      if (liveSessionRef.current === recognition) {
+        liveSessionRef.current = null;
         setIsLiveActive(false);
       }
+    };
+    try {
+      recognition.start();
+      liveSessionRef.current = recognition;
+      setIsLiveActive(true);
+    } catch (error) {
+      console.error('Live voice could not start', error);
+      alert(error instanceof Error ? error.message : 'Live voice could not start.');
     }
   };
 

@@ -1,4 +1,4 @@
-import { chat, generateImage, moderate, transcribe } from "./ai-router";
+import { chat, createRealtimeSession, generateImage, moderate, synthesizeSpeech, transcribe } from "./ai-router";
 import { BudgetControlDO } from "./durable/budget-control";
 import { SessionBrainDO } from "./durable/session-brain";
 import type { AiMessage, Env, HeavyJob, SessionIdentity } from "./types";
@@ -105,6 +105,16 @@ async function brainRequest(env: Env, identity: SessionIdentity, path: string, m
 }
 
 async function touchSession(env: Env, identity: SessionIdentity): Promise<void> {
+  const now = Date.now();
+  await env.DB.batch([
+    env.DB.prepare(`INSERT INTO guest_users (id, created_at, expires_at) VALUES (?, ?, ?)
+      ON CONFLICT(id) DO UPDATE SET expires_at = excluded.expires_at`)
+      .bind(identity.id, now, identity.expiresAt),
+    env.DB.prepare(`INSERT INTO auth_sessions (id, user_id, created_at, last_seen_at, expires_at)
+      VALUES (?, ?, ?, ?, ?)
+      ON CONFLICT(id) DO UPDATE SET last_seen_at = excluded.last_seen_at, expires_at = excluded.expires_at`)
+      .bind(identity.id, identity.id, now, now, identity.expiresAt),
+  ]);
   const response = await brainRequest(env, identity, "/touch", "POST", identity);
   if (!response.ok) throw new Error("Unable to initialize the anonymous session.");
 }
@@ -483,6 +493,14 @@ async function handleImage(env: Env, request: Request, identity: SessionIdentity
 async function handleApi(request: Request, env: Env, identity: SessionIdentity): Promise<Response> {
   const url = new URL(request.url);
   const path = url.pathname;
+  if (path === "/api/auth/session" && request.method === "GET") {
+    return json({
+      success: true,
+      authenticated: true,
+      user: { id: identity.id, name: "Guest", email: null, role: "guest" },
+      expiresAt: identity.expiresAt,
+    });
+  }
   if (path === "/api/health" || path === "/api/status") return json({ success: true, status: "ok", provider: "workers-ai" });
   if (path === "/api/agent/chat-stream" || path === "/api/agent/chat" || path === "/api/studio/chat") {
     return handleChat(env, request, identity, await readJson(request));
@@ -491,7 +509,18 @@ async function handleApi(request: Request, env: Env, identity: SessionIdentity):
   const agentStream = path.match(/^\/api\/agent\/([^/]+)\/(chat|code|images|search)-stream$/);
   if (agentStream) return handleChat(env, request, identity, await readJson(request));
   const agentRealtime = path.match(/^\/api\/agent\/([^/]+)\/realtime\/token$/);
-  if (agentRealtime && request.method === "POST") return json({ error: "Realtime voice tokens are not configured for this Cloudflare-only deployment." }, 503);
+  if (agentRealtime && request.method === "POST") {
+    const body = await readJson(request);
+    await checkTurnstile(env, request, body);
+    await assertFeature(env, "realtimeVoice");
+    await consumeIpRateLimit(env, request);
+    const session = await createRealtimeSession(
+      env,
+      typeof body.systemPrompt === "string" ? body.systemPrompt : "You are a helpful conversational assistant.",
+    );
+    if (!session) return json({ error: "Realtime voice is unavailable until OPENAI_API_KEY is configured. Browser speech is available as a fallback." }, 503);
+    return json(session);
+  }
   const agentSearch = path.match(/^\/api\/agent\/([^/]+)\/search$/);
   if (agentSearch && request.method === "POST") return json({ error: "Web search is not available in the configured Workers AI model set." }, 501);
 
@@ -556,7 +585,18 @@ async function handleApi(request: Request, env: Env, identity: SessionIdentity):
     if (!result) return json({ success: true, status: "pending" }, 202);
     return new Response(result.body, { headers: { "Content-Type": "application/json", "Cache-Control": "private, no-store" } });
   }
-  if (path === "/api/tts" && request.method === "POST") return json({ error: "Workers AI text-to-speech is not enabled for this deployment. Browser speech synthesis remains available." }, 501);
+  if (path === "/api/tts" && request.method === "POST") {
+    const body = await readJson(request);
+    const text = typeof body.text === "string" ? body.text.trim() : "";
+    if (!text || text.length > 10_000) return json({ error: "Text-to-speech requires 1-10000 characters." }, 400);
+    await checkTurnstile(env, request, body);
+    await assertFeature(env, "textToSpeech");
+    await consumeIpRateLimit(env, request);
+    await moderate(env, text);
+    const audio = await synthesizeSpeech(env, text);
+    if (!audio) return json({ error: "Server text-to-speech requires OPENAI_API_KEY; browser speech synthesis is available." }, 503);
+    return audio;
+  }
   if (path.startsWith("/api/uploads/") && path !== "/api/uploads/proxy-download") return handleUpload(env, request, identity, path);
   if (path === "/api/uploads/proxy-download") return json({ error: "Remote URL proxying is disabled to prevent server-side request forgery." }, 403);
   if (path === "/api/og-preview" && request.method === "GET") {
@@ -615,9 +655,23 @@ async function handleApi(request: Request, env: Env, identity: SessionIdentity):
     return brainRequest(env, identity, `/artifact?key=ticket-${ticketId}`, "PUT", { ...body, createdAt: new Date().toISOString() });
   }
   if (path === "/api/status/analytics" && request.method === "GET") {
-    return json({ overview: { totalRequests: 0, successRate: 100, avgResponseTime: 0, activeUsers: 1 } });
+    const since = Date.now() - 24 * 60 * 60 * 1000;
+    const overview = await env.DB.prepare(`SELECT
+      COUNT(*) AS totalRequests,
+      COALESCE(ROUND(100.0 * SUM(CASE WHEN status < 400 THEN 1 ELSE 0 END) / NULLIF(COUNT(*), 0), 2), 100) AS successRate,
+      COALESCE(ROUND(AVG(duration_ms), 2), 0) AS avgResponseTime,
+      COUNT(DISTINCT session_id) AS activeUsers
+      FROM api_requests WHERE created_at >= ?`)
+      .bind(since)
+      .first<{ totalRequests: number; successRate: number; avgResponseTime: number; activeUsers: number }>();
+    return json({ overview });
   }
 
+  if (path === "/api/agents/files/download" && request.method === "GET") {
+    const fileId = url.searchParams.get("fileId") || url.searchParams.get("id");
+    if (!fileId || !/^[a-zA-Z0-9_-]{1,120}$/.test(fileId)) return json({ error: "A valid file ID is required." }, 400);
+    return handleUpload(env, request, identity, `/api/uploads/file/${encodeURIComponent(fileId)}`);
+  }
   if (path.startsWith("/api/agents/files/download")) return json({ error: "File not found." }, 404);
   if (path.startsWith("/api/")) return json({ error: "API endpoint not found." }, 404);
   return json({ error: "Not found." }, 404);
@@ -631,8 +685,22 @@ async function route(request: Request, env: Env): Promise<Response> {
   if (!pathname.startsWith("/api/")) return json({ error: "Not found." }, 404);
   const { identity, isNew } = await identityFor(request, env);
   await touchSession(env, identity);
-  const response = await handleApi(request, env, identity);
+  const startedAt = Date.now();
+  let response: Response;
+  try {
+    response = await handleApi(request, env, identity);
+  } catch (error) {
+    await recordApiRequest(env, identity.id, error instanceof Response ? error.status : 500, Date.now() - startedAt);
+    throw error;
+  }
+  await recordApiRequest(env, identity.id, response.status, Date.now() - startedAt);
   return withCookie(response, identity, isNew, env);
+}
+
+async function recordApiRequest(env: Env, sessionId: string, status: number, durationMs: number): Promise<void> {
+  await env.DB.prepare("INSERT INTO api_requests (session_id, status, duration_ms, created_at) VALUES (?, ?, ?, ?)")
+    .bind(sessionId, status, Math.max(0, durationMs), Date.now())
+    .run();
 }
 
 const worker: ExportedHandler<Env> = {

@@ -2,6 +2,7 @@
 
 import React, { useState, useCallback, useRef, useEffect } from 'react';
 import { PhoneXMarkIcon } from '@heroicons/react/24/outline';
+import { readApiJson } from '@/lib/api-json';
 
 // ─── Voice mapping ─────────────────────────────────────────────────────────
 // Female: shimmer (soft/warm) · verse (expressive/dramatic) · coral (friendly) · marin (professional)
@@ -111,9 +112,22 @@ export default function RealtimeVoiceChat({
   const [speakingState, setSpeakingState] = useState<SpeakingState>('idle');
   const [errorMessage, setErrorMessage] = useState<string>('');
   const [callDuration, setCallDuration] = useState<number>(0);
+  const [usingBrowserSpeech, setUsingBrowserSpeech] = useState(false);
 
   // Audio / WS refs
   const wsRef = useRef<WebSocket | null>(null);
+  const browserRecognitionRef = useRef<{
+    start: () => void;
+    stop: () => void;
+    continuous: boolean;
+    interimResults: boolean;
+    lang: string;
+    onstart: (() => void) | null;
+    onresult: ((event: { resultIndex: number; results: ArrayLike<ArrayLike<{ transcript: string }> & { isFinal: boolean }> }) => void) | null;
+    onerror: ((event: { error?: string }) => void) | null;
+    onend: (() => void) | null;
+  } | null>(null);
+  const browserConversationRef = useRef<Array<{ role: 'user' | 'assistant'; content: string }>>([]);
   const audioContextRef = useRef<AudioContext | null>(null);
   const analyserRef = useRef<AnalyserNode | null>(null);
   const streamRef = useRef<MediaStream | null>(null);
@@ -236,10 +250,92 @@ export default function RealtimeVoiceChat({
 
 
   // Connect to OpenAI Realtime API via our backend proxy
+  const respondToBrowserSpeech = async (message: string) => {
+    const history = browserConversationRef.current;
+    const userMessage: { role: 'user'; content: string } = { role: 'user', content: message };
+    browserConversationRef.current = [...history, userMessage].slice(-40);
+    setSpeakingState('ai_speaking');
+    try {
+      const response = await fetch('/api/studio/chat', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          message,
+          conversationHistory: history,
+          provider: 'workers-ai',
+          systemPrompt,
+        }),
+      });
+      const result = await readApiJson<{ response?: string; error?: string }>(response);
+      if (!response.ok || !result.response) {
+        throw new Error(result.error || 'The voice response could not be generated.');
+      }
+
+      const assistantMessage: { role: 'assistant'; content: string } = {
+        role: 'assistant',
+        content: result.response,
+      };
+      browserConversationRef.current = [...browserConversationRef.current, assistantMessage].slice(-40);
+      const utterance = new SpeechSynthesisUtterance(result.response);
+      utterance.onend = () => setSpeakingState('idle');
+      utterance.onerror = () => setSpeakingState('idle');
+      window.speechSynthesis.cancel();
+      window.speechSynthesis.speak(utterance);
+    } catch (error) {
+      setSpeakingState('idle');
+      setErrorMessage(error instanceof Error ? error.message : 'The voice response could not be generated.');
+    }
+  };
+
+  const startBrowserSpeech = () => {
+    type Recognition = NonNullable<typeof browserRecognitionRef.current>;
+    type RecognitionConstructor = new () => Recognition;
+    const speechWindow = window as Window & {
+      SpeechRecognition?: RecognitionConstructor;
+      webkitSpeechRecognition?: RecognitionConstructor;
+    };
+    const Recognition = speechWindow.SpeechRecognition || speechWindow.webkitSpeechRecognition;
+    if (!Recognition || !window.speechSynthesis) {
+      throw new Error('Realtime voice needs an OpenAI key, and browser speech is unavailable in this browser.');
+    }
+
+    const recognition = new Recognition();
+    recognition.continuous = true;
+    recognition.interimResults = false;
+    recognition.lang = 'en-US';
+    recognition.onstart = () => {
+      setUsingBrowserSpeech(true);
+      setConnectionState('connected');
+    };
+    recognition.onresult = (event) => {
+      const result = event.results[event.resultIndex];
+      const message = result?.[0]?.transcript?.trim();
+      if (result?.isFinal && message) void respondToBrowserSpeech(message);
+    };
+    recognition.onerror = (event) => {
+      if (event.error !== 'no-speech' && event.error !== 'aborted') {
+        setErrorMessage(event.error === 'not-allowed'
+          ? 'Microphone access was denied.'
+          : 'Browser speech recognition stopped unexpectedly.');
+      }
+    };
+    recognition.onend = () => {
+      if (browserRecognitionRef.current === recognition) {
+        browserRecognitionRef.current = null;
+        setConnectionState('disconnected');
+        setSpeakingState('idle');
+      }
+    };
+    browserRecognitionRef.current = recognition;
+    browserConversationRef.current = [];
+    recognition.start();
+  };
+
   const connectToRealtime = async () => {
     try {
       setConnectionState('connecting');
       setErrorMessage('');
+      setUsingBrowserSpeech(false);
       greetingSentRef.current = false;
       currentResponseIdRef.current = null;
 
@@ -247,17 +343,22 @@ export default function RealtimeVoiceChat({
       const tokenResponse = await fetch(`/api/agent/${agentId}/realtime/token`, {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ agentId: agentId || '' }),
+        body: JSON.stringify({ agentId: agentId || '', systemPrompt }),
       });
 
       if (!tokenResponse.ok) {
+        if (tokenResponse.status === 503) {
+          startBrowserSpeech();
+          return;
+        }
         if (tokenResponse.status === 401) {
           throw new Error('Please log in to use voice chat. Authentication is required for realtime sessions.');
         }
-        throw new Error('Failed to get session token');
+        const error = await readApiJson<{ error?: string }>(tokenResponse);
+        throw new Error(error.error || 'Failed to get session token');
       }
 
-      const { token, wsUrl } = await tokenResponse.json();
+      const { token, wsUrl } = await readApiJson<{ token: string; wsUrl: string }>(tokenResponse);
 
       // Connect to OpenAI Realtime WebSocket
       const ws = new WebSocket(wsUrl, [
@@ -592,6 +693,12 @@ export default function RealtimeVoiceChat({
 
   // Disconnect from realtime API
   const disconnect = () => {
+    if (browserRecognitionRef.current) {
+      browserRecognitionRef.current.onend = null;
+      browserRecognitionRef.current.stop();
+      browserRecognitionRef.current = null;
+    }
+    if (typeof window !== 'undefined') window.speechSynthesis?.cancel();
     if (wsRef.current) {
       wsRef.current.close();
       wsRef.current = null;
@@ -599,6 +706,7 @@ export default function RealtimeVoiceChat({
     stopAudioCapture();
     setConnectionState('disconnected');
     setSpeakingState('idle');
+    setUsingBrowserSpeech(false);
     greetingSentRef.current = false;
     currentResponseIdRef.current = null;
   };
@@ -678,7 +786,7 @@ export default function RealtimeVoiceChat({
                 {agentSpeaking
                   ? 'Speaking'
                   : connectionState === 'connected'
-                    ? 'Listening'
+                    ? usingBrowserSpeech ? 'Listening (browser)' : 'Listening'
                     : connectionState === 'connecting'
                       ? 'Calling…'
                       : 'Ready'}

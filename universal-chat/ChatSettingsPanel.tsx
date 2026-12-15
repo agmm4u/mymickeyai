@@ -16,7 +16,7 @@ import {
   EyeIcon,
   EyeSlashIcon,
 } from '@heroicons/react/24/outline';
-import type { AIProvider } from '../../app/agents/agent-registry';
+import type { AIProvider } from '../app/agents/agent-registry';
 
 export interface AgentSettings {
   temperature: number;

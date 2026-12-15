@@ -9,6 +9,7 @@ import React, {
   useRef,
   ReactNode,
 } from 'react';
+import { readApiJson } from '@/lib/api-json';
 
 export type ChatTheme = 'default' | 'neural';
 
@@ -44,7 +45,10 @@ export function ThemeProvider({ children, agentId }: ThemeProviderProps) {
         try {
           const res = await fetch('/api/user/preferences', { credentials: 'include' });
           if (res.ok) {
-            const json = await res.json();
+            const json = await readApiJson<{
+              success?: boolean;
+              data?: { agentThemes?: Record<string, ChatTheme> };
+            }>(res);
             if (json.success && json.data?.agentThemes?.[agentId]) {
               const dbTheme = json.data.agentThemes[agentId] as ChatTheme;
               setThemeState(dbTheme);

@@ -3,6 +3,7 @@ import React, { useEffect, useState } from 'react';
 import { X, Cpu, Activity, Zap, ChevronRight, Check, TrendingUp, Clock, Server, Gauge } from 'lucide-react';
 import { NAV_ITEMS } from '../constants';
 import { NavItem, SettingsState } from '../types';
+import { readApiJson } from '@/lib/api-json';
 
 interface NavigationDrawerProps {
   isOpen: boolean;
@@ -103,7 +104,14 @@ const NavigationDrawer: React.FC<NavigationDrawerProps> = ({ isOpen, onClose, on
       try {
         const res = await fetch('/api/status/analytics', { credentials: 'include' });
         if (res.ok && !cancelled) {
-          const json = await res.json();
+          const json = await readApiJson<{
+            overview?: {
+              totalRequests?: number;
+              successRate?: number;
+              avgResponseTime?: number;
+              activeUsers?: number;
+            };
+          }>(res);
           const overview = json.overview;
           if (overview) {
             setStats(prev => ({

@@ -19,6 +19,7 @@ import MapPanel from './MapPanel';
 import type { MapTab } from './MapPanel';
 
 import { ThemeProvider, useChatTheme, ChatTheme } from './ThemeContext';
+import { readApiJson } from '@/lib/api-json';
 
 // Re-export for backward compatibility
 export { useChatTheme } from './ThemeContext';
@@ -129,7 +130,7 @@ function EnhancedChatLayoutContent({
       try {
         const res = await fetch('/api/user/preferences', { credentials: 'include' });
         if (res.ok) {
-          const json = await res.json();
+          const json = await readApiJson<{ data?: { uiFlags?: Record<string, unknown> } }>(res);
           const flags = json.data?.uiFlags || {};
           if (typeof flags.chatSidebarCollapsed === 'boolean') setIsSidebarCollapsed(flags.chatSidebarCollapsed);
           if (typeof flags.chatSidebarOpen === 'boolean' && !isMobile) setIsSidebarOpen(flags.chatSidebarOpen);

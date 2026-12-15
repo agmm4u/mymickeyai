@@ -223,6 +223,8 @@ export class SessionBrainDO extends DurableObject<Env> {
         if (page.objects.length) await this.env.FILES.delete(page.objects.map(object => object.key));
         cursor = page.truncated ? page.cursor : undefined;
       } while (cursor);
+      await this.env.DB.prepare("DELETE FROM api_requests WHERE session_id = ?").bind(sessionId).run();
+      await this.env.DB.prepare("DELETE FROM guest_users WHERE id = ?").bind(sessionId).run();
     }
     this.sql.exec("DELETE FROM messages");
     this.sql.exec("DELETE FROM summaries");
