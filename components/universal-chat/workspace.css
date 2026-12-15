@@ -1,0 +1,13 @@
+.resize-left { right: 0 !important; }
+.resize-right { left: 0 !important; }
+.resize-top { bottom: 0 !important; }
+.resize-bottom { top: 0 !important; }
+.message-scroll-region { overflow-anchor: none; }
+.code-content .hljs { background: transparent; }
+.ambient-glow .panel-title > span:first-child { box-shadow: inset 0 1px rgba(255,255,255,.11), 0 0 18px rgba(75,170,198,.16); }
+.compact-messages .setting-row { min-height: 40px; }
+@media (max-width: 700px) {
+  .resize-handle { opacity: .55; }
+  .resize-left, .resize-right { width: 8px; }
+  .resize-top, .resize-bottom { height: 8px; }
+}
