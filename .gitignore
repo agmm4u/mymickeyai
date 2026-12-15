@@ -8,10 +8,24 @@ node_modules/
 .env.*
 !.env.example
 !.env.sample
+.dev.vars
+.dev.vars.*
+.secrets/
+secrets/
+credentials/
+**/secrets/
+**/credentials/
+*.credentials
+*.secret
+*.token
+pages-project.json
+pages-source.json
+cloudflare-auth.json
 *.pem
 *.key
 *.p12
 *.pfx
+*.crt
 
 # Build output and generated artifacts
 .next/
@@ -24,6 +38,9 @@ out/
 coverage/
 .turbo/
 .cache/
+*.tsbuildinfo
+*.tfstate
+*.tfstate.*
 
 # Logs and local tooling
 npm-debug.log*
