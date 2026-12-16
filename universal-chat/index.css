@@ -418,3 +418,154 @@ body {
     .header-control,
     .toolbar-control { transition: none; }
 }
+
+.workspace-panel.workspace-panel--left,
+.workspace-panel.workspace-panel--right {
+    transition-duration: 320ms;
+    transition-timing-function: cubic-bezier(0.2, 0.75, 0.25, 1);
+    will-change: transform;
+}
+
+.workspace-panel.workspace-panel--left {
+    background: linear-gradient(155deg, rgba(15, 22, 31, 0.985), rgba(7, 10, 15, 0.99));
+    border-color: rgba(96, 165, 250, 0.14);
+    box-shadow: 18px 0 48px rgba(0, 0, 0, 0.44), inset -1px 0 rgba(148, 163, 184, 0.05);
+}
+
+.workspace-panel.workspace-panel--right {
+    background: linear-gradient(205deg, rgba(15, 22, 31, 0.985), rgba(7, 10, 15, 0.99));
+    border-color: rgba(103, 232, 249, 0.14);
+    box-shadow: -18px 0 48px rgba(0, 0, 0, 0.44), inset 1px 0 rgba(148, 163, 184, 0.05);
+}
+
+.workspace-panel button {
+    transition-duration: 180ms;
+    transition-timing-function: ease-out;
+}
+
+.workspace-panel input:not([type='range']),
+.workspace-panel textarea,
+.workspace-panel select {
+    border-color: rgba(148, 163, 184, 0.16);
+    background-color: rgba(5, 8, 13, 0.74);
+    box-shadow: inset 0 1px 3px rgba(0, 0, 0, 0.35);
+    transition: border-color 160ms ease, background-color 160ms ease, box-shadow 160ms ease;
+}
+
+.workspace-panel input:not([type='range']):focus,
+.workspace-panel textarea:focus,
+.workspace-panel select:focus {
+    border-color: rgba(103, 232, 249, 0.48);
+    background-color: rgba(7, 12, 18, 0.92);
+    box-shadow: 0 0 0 2px rgba(34, 211, 238, 0.08), 0 0 16px rgba(34, 211, 238, 0.06);
+}
+
+.workspace-panel .custom-scrollbar {
+    scrollbar-color: rgba(100, 116, 139, 0.4) transparent;
+    scrollbar-width: thin;
+}
+
+.workspace-panel .custom-scrollbar::-webkit-scrollbar-track { background: transparent; }
+.workspace-panel .custom-scrollbar::-webkit-scrollbar-thumb {
+    background: linear-gradient(180deg, rgba(34, 211, 238, 0.22), rgba(52, 211, 153, 0.18));
+}
+.workspace-panel .custom-scrollbar::-webkit-scrollbar-thumb:hover { background: rgba(103, 232, 249, 0.45); }
+
+.mode-selector-trigger {
+    --mode-color: 103, 232, 249;
+    border-color: rgba(var(--mode-color), 0.17);
+    background: linear-gradient(145deg, rgba(17, 24, 34, 0.96), rgba(9, 13, 19, 0.96));
+    box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.035), inset 0 -3px 8px rgba(0, 0, 0, 0.24);
+}
+
+.mode-selector-trigger[data-tone='blue'],
+.mode-selector-option[data-tone='blue'] { --mode-color: 96, 165, 250; }
+.mode-selector-trigger[data-tone='violet'],
+.mode-selector-option[data-tone='violet'] { --mode-color: 167, 139, 250; }
+.mode-selector-trigger[data-tone='amber'],
+.mode-selector-option[data-tone='amber'] { --mode-color: 251, 191, 36; }
+.mode-selector-trigger[data-tone='pink'],
+.mode-selector-option[data-tone='pink'] { --mode-color: 244, 114, 182; }
+.mode-selector-trigger[data-tone='rose'],
+.mode-selector-option[data-tone='rose'] { --mode-color: 251, 113, 133; }
+
+.mode-selector-icon {
+    color: rgba(var(--mode-color), 0.76);
+    filter: drop-shadow(0 0 5px rgba(var(--mode-color), 0.12));
+}
+
+.mode-selector-label { color: rgba(203, 213, 225, 0.82); }
+
+.mode-selector-trigger:hover,
+.mode-selector-trigger[aria-expanded='true'] {
+    border-color: rgba(var(--mode-color), 0.4);
+    background: linear-gradient(145deg, rgba(var(--mode-color), 0.11), rgba(9, 13, 19, 0.96));
+    box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.06), 0 3px 14px rgba(var(--mode-color), 0.1);
+}
+
+.mode-selector-trigger:hover .mode-selector-icon,
+.mode-selector-trigger[aria-expanded='true'] .mode-selector-icon {
+    color: rgb(var(--mode-color));
+    filter: drop-shadow(0 0 6px rgba(var(--mode-color), 0.3));
+}
+
+.mode-selector-menu {
+    border-color: rgba(148, 163, 184, 0.15);
+    background: linear-gradient(150deg, rgba(15, 21, 30, 0.985), rgba(7, 10, 15, 0.99));
+    box-shadow: 0 18px 50px rgba(0, 0, 0, 0.58), 0 0 24px rgba(34, 211, 238, 0.04);
+    backdrop-filter: blur(18px);
+}
+
+.mode-selector-heading { background: linear-gradient(90deg, rgba(34, 211, 238, 0.065), transparent 80%); }
+
+.mode-selector-option {
+    color: rgba(148, 163, 184, 0.82);
+    border: 1px solid transparent;
+}
+
+.mode-selector-option:hover {
+    color: rgb(var(--mode-color));
+    border-color: rgba(var(--mode-color), 0.13);
+    background: rgba(var(--mode-color), 0.07);
+}
+
+.mode-selector-option.is-selected {
+    color: rgb(var(--mode-color));
+    border-color: rgba(var(--mode-color), 0.2);
+    background: linear-gradient(90deg, rgba(var(--mode-color), 0.12), rgba(var(--mode-color), 0.035));
+    box-shadow: inset 2px 0 rgba(var(--mode-color), 0.7), 0 0 16px rgba(var(--mode-color), 0.05);
+}
+
+.mode-selector-description { color: rgba(148, 163, 184, 0.58); }
+.mode-selector-active-check { color: rgb(var(--mode-color)); }
+
+.cyber-popover {
+    border-color: rgba(148, 163, 184, 0.17);
+    background: linear-gradient(150deg, rgba(17, 24, 34, 0.985), rgba(7, 10, 15, 0.99));
+    box-shadow: 0 16px 42px rgba(0, 0, 0, 0.54), 0 0 18px rgba(34, 211, 238, 0.035);
+    backdrop-filter: blur(16px);
+}
+
+.cyber-dialog {
+    background: linear-gradient(150deg, rgba(20, 17, 21, 0.99), rgba(9, 10, 14, 0.99));
+    box-shadow: 0 24px 70px rgba(0, 0, 0, 0.68), 0 0 24px rgba(248, 113, 113, 0.06);
+}
+
+.cyber-drawer.cyber-drawer {
+    background: radial-gradient(ellipse at 50% 0%, rgba(34, 211, 238, 0.055), transparent 45%), linear-gradient(180deg, #0d121a, #080b10 72%);
+    border-top: 1px solid rgba(103, 232, 249, 0.13);
+    transition-duration: 350ms;
+    transition-timing-function: cubic-bezier(0.2, 0.75, 0.25, 1);
+}
+
+.cyber-welcome {
+    background-image: radial-gradient(ellipse at 50% 42%, rgba(16, 185, 129, 0.045), transparent 42%), radial-gradient(ellipse at 50% 100%, rgba(34, 211, 238, 0.035), transparent 55%);
+}
+
+@media (prefers-reduced-motion: reduce) {
+    .workspace-panel.workspace-panel--left,
+    .workspace-panel.workspace-panel--right,
+    .cyber-drawer.cyber-drawer,
+    .mode-selector-trigger,
+    .mode-selector-option { transition-duration: 0.01ms; }
+}

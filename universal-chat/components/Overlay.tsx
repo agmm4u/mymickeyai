@@ -17,7 +17,7 @@ const Overlay: React.FC<OverlayProps> = ({ active, onActivate, agentName = 'My M
 
   return (
     <div
-      className={`fixed inset-0 bg-[#080808] z-[150] flex flex-col overflow-hidden transition-all duration-[1200ms] will-change-transform ${active ? 'translate-y-0 opacity-100' : '-translate-y-full opacity-0 pointer-events-none'
+      className={`cyber-welcome fixed inset-0 bg-[#080808] z-[150] flex flex-col overflow-hidden transition-all duration-[1200ms] will-change-transform ${active ? 'translate-y-0 opacity-100' : '-translate-y-full opacity-0 pointer-events-none'
         }`}
       style={{ transitionTimingFunction: 'cubic-bezier(0.7, 0, 0.3, 1)' }}
     >

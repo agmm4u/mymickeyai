@@ -191,7 +191,7 @@ const NavigationDrawer: React.FC<NavigationDrawerProps> = ({
 
   return (
     <div
-      className={`fixed inset-0 bg-[#0d0d0d] z-[200] transition-all duration-700 cubic-bezier(0.4, 0, 0.2, 1) flex flex-col shadow-[0_-30px_100px_rgba(0,0,0,0.9)] ${isOpen ? 'translate-y-0' : 'translate-y-full'}`}
+      className={`cyber-drawer fixed inset-0 bg-[#0d0d0d] z-[200] transition-all duration-300 ease-out flex flex-col shadow-[0_-30px_100px_rgba(0,0,0,0.9)] ${isOpen ? 'translate-y-0' : 'translate-y-full'}`}
     >
       {/* Decorative Matrix Scan Line */}
       <div className="absolute inset-0 pointer-events-none overflow-hidden opacity-5">

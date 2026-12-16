@@ -64,7 +64,8 @@ import {
   MapPin,
   Calendar,
   Gamepad2,
-  Table2
+  Table2,
+  type LucideIcon
 } from 'lucide-react';
 import ReactMarkdown, { defaultUrlTransform, type Components } from 'react-markdown';
 import remarkGfm from 'remark-gfm';
@@ -542,6 +543,15 @@ interface ChatBoxProps {
   pinnedMessageIds?: string[];
 }
 
+const MODE_OPTIONS: { id: NeuralTool; Icon: LucideIcon; label: string; desc: string; tone: string }[] = [
+  { id: 'none', Icon: MessageSquare, label: 'Chat', desc: 'Normal conversation', tone: 'cyan' },
+  { id: 'web_search', Icon: Search, label: 'Web Search', desc: 'Search the internet', tone: 'blue' },
+  { id: 'deep_research', Icon: Globe, label: 'Deep Research', desc: 'In-depth analysis', tone: 'violet' },
+  { id: 'thinking', Icon: Brain, label: 'Thinking', desc: 'Step-by-step reasoning', tone: 'amber' },
+  { id: 'image_gen', Icon: ImageIcon, label: 'Create Image', desc: 'Generate images with AI', tone: 'pink' },
+  { id: 'video_generate', Icon: Video, label: 'Generate Video', desc: 'Generate videos with RunwayML', tone: 'rose' },
+];
+
 const ChatBox: React.FC<ChatBoxProps> = ({
   messages,
   isThinking,
@@ -559,6 +569,8 @@ const ChatBox: React.FC<ChatBoxProps> = ({
   onPinChange,
   pinnedMessageIds: pinnedMessageIdsProp = []
 }) => {
+  const selectedMode = MODE_OPTIONS.find((mode) => mode.id === agentSettings.activeTool) ?? MODE_OPTIONS[0];
+  const SelectedModeIcon = selectedMode.Icon;
   const [inputText, setInputText] = useState("");
   const [editingMessageId, setEditingMessageId] = useState<string | null>(null);
   const [editingText, setEditingText] = useState("");
@@ -2222,7 +2234,7 @@ const ChatBox: React.FC<ChatBoxProps> = ({
               {totalTokens.toLocaleString()} tok
             </span>
             {showTokenInfo && (
-              <div className="absolute bottom-full left-1/2 -translate-x-1/2 mb-2 w-56 p-3 bg-[#111] border border-gray-800 rounded-lg shadow-xl z-50 animate-in fade-in slide-in-from-bottom-2">
+              <div className="cyber-popover absolute bottom-full left-1/2 -translate-x-1/2 mb-2 w-56 p-3 bg-[#111] border border-gray-800 rounded-lg shadow-xl z-50 animate-in fade-in slide-in-from-bottom-2">
                 <div className="text-gray-400 font-medium mb-2 flex items-center gap-2">
                   <Info size={12} className="text-cyan-500" />
                   Token Breakdown
@@ -2306,7 +2318,7 @@ const ChatBox: React.FC<ChatBoxProps> = ({
 
           {/* Live not available toast */}
           {liveToast && (
-            <div className="absolute bottom-full mb-2 left-1/2 -translate-x-1/2 px-4 py-2 bg-gray-900 border border-gray-700 rounded-lg text-sm text-gray-300 whitespace-nowrap shadow-lg z-50 animate-in fade-in slide-in-from-bottom-2 duration-200">
+            <div className="cyber-popover absolute bottom-full mb-2 left-1/2 -translate-x-1/2 px-4 py-2 bg-gray-900 border border-gray-700 rounded-lg text-sm text-gray-300 whitespace-nowrap shadow-lg z-50 animate-in fade-in slide-in-from-bottom-2 duration-200">
               Live conversation is not available in Studio
             </div>
           )}
@@ -2821,59 +2833,44 @@ const ChatBox: React.FC<ChatBoxProps> = ({
         <div className="relative" ref={providerDropdownRef}>
           <button
             onClick={() => setShowProviderDropdown(!showProviderDropdown)}
-            className="flex items-center gap-2 px-3 py-2.5 bg-[#151515] border border-gray-800 rounded-lg hover:border-purple-500/50 hover:shadow-[0_0_15px_rgba(168,85,247,0.15)] transition-all duration-300 text-sm"
+            className="mode-selector-trigger flex items-center gap-2 px-3 py-2.5 bg-[#151515] border border-gray-800 rounded-lg transition-all duration-300 text-sm"
             title="Select mode"
+            data-tone={selectedMode.tone}
+            aria-expanded={showProviderDropdown}
           >
-            <span className="text-lg">
-              {agentSettings.activeTool === 'web_search' ? '🔍' :
-                agentSettings.activeTool === 'deep_research' ? '🔭' :
-                  agentSettings.activeTool === 'image_gen' ? '🎨' :
-                    agentSettings.activeTool === 'video_generate' ? '🎬' :
-                      agentSettings.activeTool === 'thinking' ? '💡' : '💬'}
+            <span className="mode-selector-icon flex items-center justify-center">
+              <SelectedModeIcon size={15} strokeWidth={1.8} />
             </span>
-            <span className="hidden sm:inline text-gray-400 text-xs max-w-[80px] truncate">
-              {agentSettings.activeTool === 'web_search' ? 'Web Search' :
-                agentSettings.activeTool === 'deep_research' ? 'Deep Research' :
-                  agentSettings.activeTool === 'image_gen' ? 'Create Image' :
-                    agentSettings.activeTool === 'video_generate' ? 'Generate Video' :
-                      agentSettings.activeTool === 'thinking' ? 'Thinking' : 'Chat'}
+            <span className="mode-selector-label hidden sm:inline text-xs max-w-[80px] truncate">
+              {selectedMode.label}
             </span>
             <ChevronDown size={14} className={`text-gray-500 transition-transform ${showProviderDropdown ? 'rotate-180' : ''}`} />
           </button>
 
           {/* Mode Dropdown Menu */}
           {showProviderDropdown && (
-            <div className="absolute bottom-full left-0 mb-2 w-56 bg-[#111] border border-gray-800/80 rounded-xl shadow-[0_0_30px_rgba(0,0,0,0.5),0_0_15px_rgba(168,85,247,0.1)] overflow-hidden z-50 animate-in fade-in slide-in-from-bottom-2 duration-200">
-              <div className="p-2 border-b border-gray-800/50 bg-gradient-to-r from-purple-500/5 to-transparent">
+            <div className="mode-selector-menu absolute bottom-full left-0 mb-2 w-56 bg-[#111] border border-gray-800/80 rounded-xl overflow-hidden z-50 animate-in fade-in slide-in-from-bottom-2 duration-200">
+              <div className="mode-selector-heading p-2 border-b border-gray-800/50">
                 <span className="text-[10px] text-gray-500 px-2">Select Mode</span>
               </div>
               <div className="p-1">
-                {[
-                  { id: 'none', icon: '💬', label: 'Chat', desc: 'Normal conversation', color: 'cyan' },
-                  { id: 'web_search', icon: '🔍', label: 'Web Search', desc: 'Search the internet', color: 'blue' },
-                  { id: 'deep_research', icon: '🔭', label: 'Deep Research', desc: 'In-depth analysis', color: 'purple' },
-                  { id: 'thinking', icon: '💡', label: 'Thinking', desc: 'Step-by-step reasoning', color: 'yellow' },
-                  { id: 'image_gen', icon: '🎨', label: 'Create Image', desc: 'Generate images with AI', color: 'pink' },
-                  { id: 'video_generate', icon: '🎬', label: 'Generate Video', desc: 'Generate videos with RunwayML', color: 'red' },
-                ].map((mode) => (
+                {MODE_OPTIONS.map((mode) => (
                   <button
                     key={mode.id}
                     onClick={() => {
                       onUpdateSettings({ ...agentSettings, activeTool: mode.id as NeuralTool });
                       setShowProviderDropdown(false);
                     }}
-                    className={`w-full flex items-center gap-3 px-3 py-2.5 rounded-lg transition-all duration-300 ${agentSettings.activeTool === mode.id
-                      ? 'bg-gradient-to-r from-purple-500/15 to-cyan-500/10 text-purple-300 shadow-[inset_0_0_10px_rgba(168,85,247,0.1)]'
-                      : 'text-gray-400 hover:bg-gray-800/50 hover:text-gray-200'
-                      }`}
+                    className={`mode-selector-option w-full flex items-center gap-3 px-3 py-2 rounded-lg transition-all duration-200 ${agentSettings.activeTool === mode.id ? 'is-selected' : ''}`}
+                    data-tone={mode.tone}
                   >
-                    <span className="text-lg">{mode.icon}</span>
+                    <mode.Icon size={15} strokeWidth={1.8} className="mode-selector-icon flex-shrink-0" />
                     <div className="text-left">
-                      <div className="text-sm font-medium">{mode.label}</div>
-                      <div className="text-[10px] text-gray-500">{mode.desc}</div>
+                      <div className="mode-selector-label text-xs font-medium">{mode.label}</div>
+                      <div className="mode-selector-description text-[10px]">{mode.desc}</div>
                     </div>
                     {agentSettings.activeTool === mode.id && (
-                      <Check size={14} className="ml-auto text-purple-400" />
+                      <Check size={14} className="mode-selector-active-check ml-auto" />
                     )}
                   </button>
                 ))}
