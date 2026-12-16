@@ -44,8 +44,6 @@
     "src/**/*.ts",
     "ui/**/*.ts",
     "ui/**/*.tsx",
-    "universal-chat/**/*.ts",
-    "universal-chat/**/*.tsx",
     "voice-call/**/*.ts",
     "voice-call/**/*.tsx",
     "worker-configuration.d.ts",
