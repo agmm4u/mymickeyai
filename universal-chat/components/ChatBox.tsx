@@ -2151,7 +2151,7 @@ const ChatBox: React.FC<ChatBoxProps> = ({
       </div>
 
       {/* Token Counter & Tools Bar */}
-      <div className="relative z-40 border-t border-gray-800/30 bg-[#0a0a0a]/80 text-[11px]">
+      <div className="chat-toolbar-surface relative z-40 border-t border-gray-800/30 bg-[#0a0a0a]/80 text-[11px]">
         <div
           ref={toolbarScrollRef}
           className={`flex items-center gap-2 px-3 py-1.5 overflow-x-auto scrollbar-hide transition-colors duration-500 ${toolbarScrollHint ? 'bg-gradient-to-r from-purple-500/5 via-cyan-500/8 to-purple-500/5' : ''}`}

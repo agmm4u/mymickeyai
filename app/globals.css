@@ -688,7 +688,12 @@ select {
 }
 
 .chat-workspace .chat-composer-surface {
-  background-color: rgba(7, 10, 15, 0.72);
+  background-color: rgba(7, 10, 15, 0.48);
+  backdrop-filter: blur(14px);
+}
+
+.chat-workspace .chat-toolbar-surface {
+  background-color: rgba(7, 10, 15, 0.52);
   backdrop-filter: blur(18px);
 }
 
