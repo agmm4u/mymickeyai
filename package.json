@@ -34,6 +34,7 @@
     "clsx": "^2.1.1",
     "framer-motion": "^15.0.3",
     "highlight.js": "^11.13.0",
+    "katex": "^0.19.1",
     "lucide-react": "^1.92.0",
     "next": "^16.5.1",
     "react": "^19.3.1",
@@ -43,7 +44,10 @@
     "react-player": "^2.16.0",
     "react-syntax-highlighter": "^16.1.2",
     "rehype-highlight": "^7.0.2",
+    "rehype-katex": "^7.0.1",
+    "remark-breaks": "^4.0.0",
     "remark-gfm": "^4.0.1",
+    "remark-math": "^6.0.0",
     "tailwind-merge": "^3.7.3",
     "yet-another-react-lightbox": "^3.33.2"
   }

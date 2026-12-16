@@ -14,6 +14,8 @@ interface HeaderProps {
   leftOpen: boolean;
   rightOpen: boolean;
   helpOpen: boolean;
+  navOpen?: boolean;
+  mapOpen?: boolean;
   fileCount?: number;
 }
 
@@ -29,72 +31,90 @@ const Header: React.FC<HeaderProps> = ({
   leftOpen,
   rightOpen,
   helpOpen,
+  navOpen = false,
+  mapOpen = false,
   fileCount = 0
 }) => {
   return (
-    <header className="bg-[#111]/90 backdrop-blur-md border-b border-gray-700 p-3 flex items-center justify-between flex-shrink-0 z-50">
-      <div className="flex items-center gap-2 md:gap-4">
+    <header className="bg-[#111]/90 backdrop-blur-md border-b border-gray-700/70 px-3 py-2 flex items-center justify-between flex-shrink-0 z-50">
+      <div className="flex items-center gap-1">
         <button
           onClick={onToggleLeft}
-          className={`text-gray-400 hover:text-white hover-glow p-1 transition-colors ${leftOpen ? 'text-green-400' : ''}`}
+          className={`header-control header-control--green ${leftOpen ? 'is-active' : ''}`}
+          aria-label="Toggle chat history"
+          aria-pressed={leftOpen}
+          title="Toggle chat history"
         >
-          <Columns size={20} />
+          <Columns size={16} strokeWidth={1.8} />
         </button>
 
         <button
           onClick={onToggleNav}
-          className="text-green-400 hover:text-white p-1 transition-colors"
+          className={`header-control header-control--green ${navOpen ? 'is-active' : ''}`}
+          aria-label="Open navigation"
+          aria-pressed={navOpen}
+          title="Navigation"
         >
-          <Menu size={24} />
+          <Menu size={17} strokeWidth={1.8} />
         </button>
 
         <button
           onClick={onToggleMap}
-          className="text-cyan-400 hover:text-white p-1 transition-colors"
+          className={`header-control header-control--cyan ${mapOpen ? 'is-active' : ''}`}
+          aria-label="Open map panel"
+          aria-pressed={mapOpen}
           title="Open map panel"
         >
-          <Map size={20} />
+          <Map size={16} strokeWidth={1.8} />
         </button>
 
         <button
           onClick={onClear}
-          className="text-red-400 hover:text-red-300 p-1 transition-colors"
+          className="header-control header-control--red"
+          aria-label="Clear conversation"
+          title="Clear conversation"
         >
-          <Trash2 size={20} />
+          <Trash2 size={15} strokeWidth={1.8} />
         </button>
 
         <button
           onClick={() => window.open('https://mymickey.ai/agents', '_blank')}
-          className="text-cyan-400 hover:text-white p-1 transition-colors"
+          className="header-control header-control--cyan"
+          aria-label="Open My Mickey AI"
           title="Open My Mickey AI"
         >
-          <ExternalLink size={20} />
+          <ExternalLink size={15} strokeWidth={1.8} />
         </button>
       </div>
 
-      <div className="flex items-center gap-1.5 sm:gap-2 md:gap-4 flex-shrink-0">
+      <div className="flex items-center gap-1 flex-shrink-0">
         <button
           onClick={onToggleHelp}
-          className={`bg-gray-800/80 hover:bg-gray-700/80 p-1.5 sm:p-2 rounded-full transition-colors ${helpOpen ? 'text-purple-400' : 'text-gray-400 hover:text-purple-400'}`}
+          className={`header-control header-control--purple ${helpOpen ? 'is-active' : ''}`}
+          aria-label="Help and support"
+          aria-pressed={helpOpen}
           title="Help & Support"
         >
-          <HelpCircle size={16} className="sm:w-[18px] sm:h-[18px]" />
+          <HelpCircle size={16} strokeWidth={1.8} />
         </button>
 
         <button
           onClick={onLock}
-          className="bg-gray-800/80 hover:bg-gray-700/80 text-cyan-400 p-1.5 sm:p-2 rounded-full transition-colors"
+          className="header-control header-control--cyan"
+          aria-label="Lock screen"
           title="Lock Screen"
         >
-          <Lock size={16} className="sm:w-[18px] sm:h-[18px]" />
+          <Lock size={15} strokeWidth={1.8} />
         </button>
 
         <button
           onClick={onToggleRight}
-          className={`text-gray-400 hover:text-white hover-glow p-1 transition-colors ${rightOpen ? 'text-cyan-400' : ''}`}
+          className={`header-control header-control--cyan ${rightOpen ? 'is-active' : ''}`}
+          aria-label="Toggle settings"
+          aria-pressed={rightOpen}
           title="Toggle Settings"
         >
-          <ChevronRight size={20} className={`sm:w-6 sm:h-6 ${rightOpen ? 'rotate-180 transition-transform' : 'transition-transform'}`} />
+          <ChevronRight size={16} strokeWidth={1.8} className={rightOpen ? 'rotate-180' : ''} />
         </button>
       </div>
     </header>

@@ -1315,6 +1315,7 @@ const App: React.FC<AppProps> = ({
           }}
           onLock={() => setIsOverlayActive(true)}
           leftOpen={isLeftPanelOpen} rightOpen={isRightPanelOpen} helpOpen={isHelpPanelOpen}
+          navOpen={isNavDrawerOpen} mapOpen={isMapPanelOpen}
         />
         <div className="flex-grow flex relative overflow-hidden z-10">
           {(isLeftPanelOpen || isRightPanelOpen || isHelpPanelOpen) && (

@@ -1,5 +1,5 @@
 
-import React, { useState, useRef, useEffect, useCallback } from 'react';
+import React, { useState, useRef, useEffect, useCallback, useMemo } from 'react';
 import { feedbackService } from '../services/feedbackService';
 import { statsService, SessionStats } from '../services/statsService';
 import { agentMemoryService } from '../services/agentMemoryService';
@@ -66,8 +66,11 @@ import {
   Gamepad2,
   Table2
 } from 'lucide-react';
-import ReactMarkdown from 'react-markdown';
+import ReactMarkdown, { defaultUrlTransform, type Components } from 'react-markdown';
 import remarkGfm from 'remark-gfm';
+import remarkMath from 'remark-math';
+import remarkBreaks from 'remark-breaks';
+import rehypeKatex from 'rehype-katex';
 import { Prism as SyntaxHighlighter } from 'react-syntax-highlighter';
 import { oneDark } from 'react-syntax-highlighter/dist/cjs/styles/prism';
 import { Message, NeuralTool, SettingsState, WorkspaceMode, FileAttachment } from '../types';
@@ -188,6 +191,8 @@ try{${codeString}}catch(e){_log('Error: '+e.message,'error');}
           customStyle={{
             margin: 0,
             padding: '1.25rem',
+            maxWidth: '100%',
+            overflowX: 'auto',
             background: '#0d0d0d',
             fontSize: '13px',
             lineHeight: '1.6',
@@ -1217,7 +1222,7 @@ const ChatBox: React.FC<ChatBoxProps> = ({
   };
 
   // Copy message to clipboard
-  const handleCopy = async (messageId: string, text: string) => {
+  const handleCopy = useCallback(async (messageId: string, text: string) => {
     try {
       await navigator.clipboard.writeText(text);
       setCopiedId(messageId);
@@ -1225,7 +1230,7 @@ const ChatBox: React.FC<ChatBoxProps> = ({
     } catch (err) {
       console.error('Failed to copy:', err);
     }
-  };
+  }, []);
 
   // Like/Unlike message
   const handleLike = (messageId: string) => {
@@ -1317,7 +1322,7 @@ const ChatBox: React.FC<ChatBoxProps> = ({
   const pinnedMessages = messages.filter(m => pinnedMessageIds.has(m.id));
 
   // Share image
-  const handleShareImage = async (imageUrl: string) => {
+  const handleShareImage = useCallback(async (imageUrl: string) => {
     if (navigator.share) {
       try {
         await navigator.share({
@@ -1335,10 +1340,10 @@ const ChatBox: React.FC<ChatBoxProps> = ({
       const { toast } = await import('./Toast');
       toast.success('Copied', 'Image URL copied to clipboard.');
     }
-  };
+  }, []);
 
   // Download image
-  const handleDownloadImage = async (imageUrl: string) => {
+  const handleDownloadImage = useCallback(async (imageUrl: string) => {
     try {
       const response = await fetch(imageUrl);
       const blob = await response.blob();
@@ -1354,7 +1359,190 @@ const ChatBox: React.FC<ChatBoxProps> = ({
       // If CORS blocks, open in new tab
       window.open(imageUrl, '_blank');
     }
-  };
+  }, []);
+
+  const markdownComponents = useMemo<Components>(() => ({
+    code({ className, children, ...props }) {
+      const match = /language-([\w+#.-]+)/.exec(className || '');
+      const codeString = String(children).replace(/\n$/, '');
+      const isInline = !match && !String(children).includes('\n');
+
+      if (isInline) {
+        return (
+          <code
+            className="markdown-inline-code"
+            {...props}
+          >
+            {children}
+          </code>
+        );
+      }
+
+      return (
+        <CollapsibleCode
+          language={match?.[1] || 'text'}
+          codeString={codeString}
+          onCopy={handleCopy}
+          msgId="markdown"
+        />
+      );
+    },
+    p({ children }) {
+      return <p>{children}</p>;
+    },
+    ul({ children }) {
+      return <ul className="markdown-list markdown-list--unordered">{children}</ul>;
+    },
+    ol({ children }) {
+      return <ol className="markdown-list markdown-list--ordered">{children}</ol>;
+    },
+    li({ children, className, node }) {
+      const isTaskItem = className?.includes('task-list-item') || false;
+      const checkbox = node?.children[0];
+      const isChecked = checkbox?.type === 'element' && checkbox.properties.checked === true;
+
+      if (isTaskItem) {
+        const taskChildren = React.Children.toArray(children).filter((child) => (
+          !(React.isValidElement<{ type?: string }>(child) && child.type === 'input')
+        ));
+        return (
+          <li className="markdown-task-item">
+            <span className={`markdown-task-check ${isChecked ? 'is-checked' : ''}`}>
+              {isChecked && <Check size={10} aria-hidden="true" />}
+            </span>
+            <span className={`min-w-0 ${isChecked ? 'line-through text-gray-500' : ''}`}>
+              {taskChildren}
+            </span>
+          </li>
+        );
+      }
+
+      return <li>{children}</li>;
+    },
+    img({ src, alt }) {
+      if (typeof src !== 'string' || !src) return null;
+      return (
+        <CollapsibleImage
+          src={src}
+          alt={alt || ''}
+          onLightbox={setLightboxImage}
+          onShare={handleShareImage}
+          onDownload={handleDownloadImage}
+        />
+      );
+    },
+    strong({ children }) {
+      return <strong>{children}</strong>;
+    },
+    em({ children }) {
+      return <em>{children}</em>;
+    },
+    h1({ children }) {
+      return <h1>{children}</h1>;
+    },
+    h2({ children }) {
+      return <h2>{children}</h2>;
+    },
+    h3({ children }) {
+      return <h3>{children}</h3>;
+    },
+    h4({ children }) {
+      return <h4>{children}</h4>;
+    },
+    h5({ children }) {
+      return <h5>{children}</h5>;
+    },
+    h6({ children }) {
+      return <h6>{children}</h6>;
+    },
+    blockquote({ children }) {
+      return <blockquote>{children}</blockquote>;
+    },
+    a({ href, children }) {
+      if (!href) return <>{children}</>;
+
+      if (/^https?:\/\//i.test(href)) {
+        const lower = href.toLowerCase();
+        const path = lower.split('?')[0];
+        const imageExtensions = ['.png', '.jpg', '.jpeg', '.gif', '.webp', '.svg', '.bmp'];
+        const isImageUrl = imageExtensions.some((extension) => path.endsWith(extension)) ||
+          (lower.includes('blob.core.windows.net') && lower.includes('image')) ||
+          lower.includes('oaidalleapi');
+        const isVideoUrl = ['.mp4', '.webm', '.mov', '.avi'].some((extension) => path.endsWith(extension));
+
+        if (isImageUrl) {
+          return (
+            <CollapsibleImage
+              src={href}
+              alt={typeof children === 'string' ? children : 'Image'}
+              onLightbox={setLightboxImage}
+              onShare={handleShareImage}
+              onDownload={handleDownloadImage}
+            />
+          );
+        }
+
+        if (isVideoUrl) {
+          return (
+            <div className="markdown-video">
+              <video src={href} controls preload="metadata" />
+              <button
+                onClick={() => handleDownloadImage(href)}
+                className="markdown-video-download"
+              >
+                <Download size={12} /> Download
+              </button>
+            </div>
+          );
+        }
+
+        return <LinkPreviewCard href={href}>{children}</LinkPreviewCard>;
+      }
+
+      return (
+        <a href={href} className="markdown-link">
+          {children}
+        </a>
+      );
+    },
+    table({ children }) {
+      return (
+        <div className="markdown-table-wrap">
+          <table>{children}</table>
+        </div>
+      );
+    },
+    thead({ children }) {
+      return <thead>{children}</thead>;
+    },
+    tbody({ children }) {
+      return <tbody>{children}</tbody>;
+    },
+    tr({ children }) {
+      return <tr>{children}</tr>;
+    },
+    th({ children }) {
+      return <th>{children}</th>;
+    },
+    td({ children }) {
+      return <td>{children}</td>;
+    },
+    hr() {
+      return <hr />;
+    },
+    del({ children }) {
+      return <del>{children}</del>;
+    },
+    kbd({ children }) {
+      return <kbd>{children}</kbd>;
+    },
+    mark({ children }) {
+      return <mark>{children}</mark>;
+    },
+    pre({ children }) {
+      return <>{children}</>;
+    },
+  }), [handleCopy, handleDownloadImage, handleShareImage]);
 
   // Text-to-speech for agent messages using ElevenLabs with agent-specific voices
   const handleSpeak = async (messageId: string, text: string) => {
@@ -1675,7 +1863,13 @@ const ChatBox: React.FC<ChatBoxProps> = ({
                       </div>
                       {msg.text.trim() && (
                         <div className="markdown-body text-[15px] leading-[1.7] text-gray-100 max-w-none">
-                          <ReactMarkdown remarkPlugins={[remarkGfm]}>
+                          <ReactMarkdown
+                            remarkPlugins={[remarkGfm, remarkMath, remarkBreaks]}
+                            rehypePlugins={[rehypeKatex]}
+                            components={markdownComponents}
+                            skipHtml
+                            urlTransform={defaultUrlTransform}
+                          >
                             {msg.text.trim()}
                           </ReactMarkdown>
                         </div>
@@ -1684,231 +1878,11 @@ const ChatBox: React.FC<ChatBoxProps> = ({
                   ) : (
                     <div className="markdown-body text-[15px] leading-[1.7] text-gray-100 max-w-none">
                       <ReactMarkdown
-                        remarkPlugins={[remarkGfm]}
-                        components={{
-                          code({ node, className, children, ...props }) {
-                            const match = /language-(\w+)/.exec(className || '');
-                            const isInline = !match && !String(children).includes('\n');
-                            const codeString = String(children).replace(/\n$/, '');
-
-                            if (isInline) {
-                              return (
-                                <code
-                                  className="mx-0.5 px-[0.4em] py-[0.2em] rounded-md bg-[#1e1e2e] text-[#f38ba8] text-[0.9em] font-mono border border-[#313244]"
-                                  {...props}
-                                >
-                                  {children}
-                                </code>
-                              );
-                            }
-
-                            return (
-                              <CollapsibleCode
-                                language={match?.[1] || 'text'}
-                                codeString={codeString}
-                                onCopy={handleCopy}
-                                msgId={msg.id}
-                              />
-                            );
-                          },
-                          p({ children }) {
-                            return <p className="mb-4 last:mb-0 text-gray-200">{children}</p>;
-                          },
-                          ul({ children }) {
-                            return <ul className="my-4 ml-1 space-y-2">{children}</ul>;
-                          },
-                          ol({ children }) {
-                            return <ol className="my-4 ml-1 space-y-2 list-decimal list-inside">{children}</ol>;
-                          },
-                          li({ children, className, node, ...props }) {
-                            const listItem = node?.type === 'element' ? node : undefined;
-                            const isTaskItem = className?.includes('task-list-item') || false;
-                            const checkbox = listItem?.children[0];
-                            const isChecked = checkbox?.type === 'element' && checkbox.properties.checked === true;
-
-                            if (isTaskItem) {
-                              return (
-                                <li className="flex items-start gap-3 text-gray-200 list-none">
-                                  <span className={`mt-1 w-4 h-4 rounded border-2 flex items-center justify-center flex-shrink-0 ${isChecked
-                                    ? 'bg-emerald-500 border-emerald-400'
-                                    : 'border-gray-600 bg-transparent'
-                                    }`}>
-                                    {isChecked && <Check size={10} className="text-white" />}
-                                  </span>
-                                  <span className={`flex-1 ${isChecked ? 'text-gray-500 line-through' : ''}`}>
-                                    {children}
-                                  </span>
-                                </li>
-                              );
-                            }
-
-                            return (
-                              <li className="flex items-start gap-2 text-gray-200">
-                                <span className="text-cyan-400 mt-1.5 text-xs">●</span>
-                                <span className="flex-1">{children}</span>
-                              </li>
-                            );
-                          },
-                          // Image rendering with collapsible wrapper
-                          img({ src, alt }) {
-                            return (
-                              <CollapsibleImage
-                                src={typeof src === 'string' ? src : ''}
-                                alt={alt || ''}
-                                onLightbox={(s) => setLightboxImage(s)}
-                                onShare={handleShareImage}
-                                onDownload={handleDownloadImage}
-                              />
-                            );
-                          },
-                          strong({ children }) {
-                            return <strong className="font-semibold text-white">{children}</strong>;
-                          },
-                          em({ children }) {
-                            return <em className="italic text-gray-300">{children}</em>;
-                          },
-                          h1({ children }) {
-                            return (
-                              <h1 className="text-2xl font-bold text-white mb-4 mt-6 first:mt-0 pb-2 border-b border-gray-700/50">
-                                {children}
-                              </h1>
-                            );
-                          },
-                          h2({ children }) {
-                            return (
-                              <h2 className="text-xl font-bold text-white mb-3 mt-6 first:mt-0 flex items-center gap-2">
-                                <span className="w-1 h-6 bg-gradient-to-b from-cyan-400 to-purple-500 rounded-full"></span>
-                                {children}
-                              </h2>
-                            );
-                          },
-                          h3({ children }) {
-                            return (
-                              <h3 className="text-lg font-semibold text-white mb-2 mt-5 first:mt-0">
-                                {children}
-                              </h3>
-                            );
-                          },
-                          h4({ children }) {
-                            return <h4 className="text-base font-semibold text-gray-200 mb-2 mt-4 first:mt-0">{children}</h4>;
-                          },
-                          blockquote({ children }) {
-                            return (
-                              <blockquote className="my-4 pl-4 py-2 border-l-4 border-gradient-to-b from-cyan-500 to-purple-500 bg-gradient-to-r from-cyan-500/5 to-transparent rounded-r-lg">
-                                <div className="text-gray-300 italic">{children}</div>
-                              </blockquote>
-                            );
-                          },
-                          a({ href, children }) {
-                            const url = href || '#';
-                            // Detect image URLs — render as inline image with lightbox
-                            const isImageUrl = (u: string) => {
-                              const lower = u.toLowerCase();
-                              const imgExts = ['.png', '.jpg', '.jpeg', '.gif', '.webp', '.svg', '.bmp'];
-                              if (imgExts.some(ext => lower.split('?')[0].endsWith(ext))) return true;
-                              if (lower.includes('blob.core.windows.net') && lower.includes('image')) return true;
-                              if (lower.includes('oaidalleapi')) return true;
-                              return false;
-                            };
-                            // Detect video URLs
-                            const isVideoUrl = (u: string) => {
-                              const lower = u.toLowerCase();
-                              return ['.mp4', '.webm', '.mov', '.avi'].some(ext => lower.split('?')[0].endsWith(ext));
-                            };
-
-                            if (isImageUrl(url)) {
-                              return (
-                                <CollapsibleImage
-                                  src={url}
-                                  alt={typeof children === 'string' ? children : 'Image'}
-                                  onLightbox={(s) => setLightboxImage(s)}
-                                  onShare={handleShareImage}
-                                  onDownload={handleDownloadImage}
-                                />
-                              );
-                            }
-
-                            if (isVideoUrl(url)) {
-                              return (
-                                <div className="my-3 rounded-xl overflow-hidden border border-[#262626] shadow-lg max-w-lg">
-                                  <video
-                                    src={url}
-                                    controls
-                                    className="w-full h-auto"
-                                    preload="metadata"
-                                  />
-                                  <div className="flex items-center justify-between px-3 py-2 bg-[#161616] border-t border-[#262626]">
-                                    <span className="text-[10px] text-gray-500 flex items-center gap-1">🎬 Video</span>
-                                    <button
-                                      onClick={(e) => { e.stopPropagation(); handleDownloadImage(url); }}
-                                      className="text-xs text-cyan-400 hover:text-cyan-300 flex items-center gap-1"
-                                    >
-                                      <Download size={12} /> Download
-                                    </button>
-                                  </div>
-                                </div>
-                              );
-                            }
-
-                            return (
-                              <LinkPreviewCard href={url}>{children}</LinkPreviewCard>
-                            );
-                          },
-                          table({ children }) {
-                            return (
-                              <div className="my-4 overflow-x-auto rounded-xl border border-[#262626] shadow-lg">
-                                <table className="min-w-full divide-y divide-[#262626]">
-                                  {children}
-                                </table>
-                              </div>
-                            );
-                          },
-                          thead({ children }) {
-                            return <thead className="bg-[#161616]">{children}</thead>;
-                          },
-                          tbody({ children }) {
-                            return <tbody className="divide-y divide-[#262626] bg-[#0d0d0d]">{children}</tbody>;
-                          },
-                          tr({ children }) {
-                            return <tr className="hover:bg-white/[0.02] transition-colors">{children}</tr>;
-                          },
-                          th({ children }) {
-                            return (
-                              <th className="px-4 py-3 text-left text-xs font-semibold text-gray-300 uppercase tracking-wider">
-                                {children}
-                              </th>
-                            );
-                          },
-                          td({ children }) {
-                            return <td className="px-4 py-3 text-sm text-gray-300">{children}</td>;
-                          },
-                          hr() {
-                            return <hr className="my-6 border-0 h-px bg-gradient-to-r from-transparent via-gray-600 to-transparent" />;
-                          },
-                          // Delete/strikethrough text
-                          del({ children }) {
-                            return <del className="text-gray-500 line-through">{children}</del>;
-                          },
-                          // Keyboard input
-                          kbd({ children }) {
-                            return (
-                              <kbd className="px-2 py-0.5 text-xs font-mono bg-[#1e1e2e] border border-[#313244] rounded shadow-sm text-gray-300">
-                                {children}
-                              </kbd>
-                            );
-                          },
-                          // Mark/highlight text
-                          mark({ children }) {
-                            return (
-                              <mark className="bg-yellow-500/30 text-yellow-200 px-1 rounded">
-                                {children}
-                              </mark>
-                            );
-                          },
-                          pre({ children }) {
-                            return <>{children}</>;
-                          },
-                        }}
+                        remarkPlugins={[remarkGfm, remarkMath, remarkBreaks]}
+                        rehypePlugins={[rehypeKatex]}
+                        components={markdownComponents}
+                        skipHtml
+                        urlTransform={defaultUrlTransform}
                       >
                         {msg.text}
                       </ReactMarkdown>
@@ -2168,77 +2142,82 @@ const ChatBox: React.FC<ChatBoxProps> = ({
       <div className="relative z-40 border-t border-gray-800/30 bg-[#0a0a0a]/80 text-[11px]">
         <div
           ref={toolbarScrollRef}
-          className={`flex items-center gap-3 px-4 py-2 overflow-x-auto scrollbar-hide transition-colors duration-700 ${toolbarScrollHint ? 'bg-gradient-to-r from-purple-500/5 via-cyan-500/8 to-purple-500/5' : ''}`}
+          className={`flex items-center gap-2 px-3 py-1.5 overflow-x-auto scrollbar-hide transition-colors duration-500 ${toolbarScrollHint ? 'bg-gradient-to-r from-purple-500/5 via-cyan-500/8 to-purple-500/5' : ''}`}
           style={{ WebkitOverflowScrolling: 'touch', scrollbarWidth: 'none', msOverflowStyle: 'none' }}
         >
           {/* Export Button */}
           <button
             onClick={() => { setShowExportMenu(!showExportMenu); setShowKeyboardShortcuts(false); setShowPromptTemplates(false); setShowStats(false); setShowMemoryPanel(false); }}
-            className={`flex items-center gap-1.5 px-2 py-1 rounded transition-all whitespace-nowrap shrink-0 ${showExportMenu ? 'text-cyan-400 bg-cyan-500/10' : 'text-gray-500 hover:text-cyan-400 hover:bg-gray-800/50'}`}
+            className={`toolbar-control toolbar-control--cyan ${showExportMenu ? 'is-active' : ''}`}
+            aria-pressed={showExportMenu}
             title="Export chat"
           >
-            <FileDown size={14} />
+            <FileDown size={13} strokeWidth={1.8} />
             <span>Export</span>
           </button>
 
           {/* Shortcuts Button */}
           <button
             onClick={() => { setShowKeyboardShortcuts(!showKeyboardShortcuts); setShowExportMenu(false); setShowPromptTemplates(false); setShowStats(false); setShowMemoryPanel(false); }}
-            className={`flex items-center gap-1.5 px-2 py-1 rounded transition-all whitespace-nowrap shrink-0 ${showKeyboardShortcuts ? 'text-cyan-400 bg-cyan-500/10' : 'text-gray-500 hover:text-cyan-400 hover:bg-gray-800/50'}`}
+            className={`toolbar-control toolbar-control--blue ${showKeyboardShortcuts ? 'is-active' : ''}`}
+            aria-pressed={showKeyboardShortcuts}
             title="Keyboard shortcuts (Ctrl+/)"
           >
-            <Keyboard size={14} />
+            <Keyboard size={13} strokeWidth={1.8} />
             <span>Shortcuts</span>
           </button>
 
           {/* Templates Button */}
           <button
             onClick={() => { setShowPromptTemplates(!showPromptTemplates); setShowExportMenu(false); setShowKeyboardShortcuts(false); setShowStats(false); setShowMemoryPanel(false); }}
-            className={`flex items-center gap-1.5 px-2 py-1 rounded transition-all whitespace-nowrap shrink-0 ${showPromptTemplates ? 'text-purple-400 bg-purple-500/10' : 'text-gray-500 hover:text-purple-400 hover:bg-gray-800/50'}`}
+            className={`toolbar-control toolbar-control--purple ${showPromptTemplates ? 'is-active' : ''}`}
+            aria-pressed={showPromptTemplates}
             title="Prompt templates"
           >
-            <Sparkles size={14} />
+            <Sparkles size={13} strokeWidth={1.8} />
             <span>Templates</span>
           </button>
 
           {/* Stats Button */}
           <button
             onClick={() => { setShowStats(!showStats); setShowExportMenu(false); setShowKeyboardShortcuts(false); setShowPromptTemplates(false); setShowMemoryPanel(false); }}
-            className={`flex items-center gap-1.5 px-2 py-1 rounded transition-all whitespace-nowrap shrink-0 ${showStats ? 'text-green-400 bg-green-500/10' : 'text-gray-500 hover:text-green-400 hover:bg-gray-800/50'}`}
+            className={`toolbar-control toolbar-control--emerald ${showStats ? 'is-active' : ''}`}
+            aria-pressed={showStats}
             title="Session statistics"
           >
-            <BarChart3 size={14} />
+            <BarChart3 size={13} strokeWidth={1.8} />
             <span>Stats</span>
           </button>
 
           {/* Memory Button */}
           <button
             onClick={() => { setShowMemoryPanel(!showMemoryPanel); setShowExportMenu(false); setShowKeyboardShortcuts(false); setShowPromptTemplates(false); setShowStats(false); }}
-            className={`flex items-center gap-1.5 px-2 py-1 rounded transition-all whitespace-nowrap shrink-0 ${showMemoryPanel ? 'text-amber-400 bg-amber-500/10' : 'text-gray-500 hover:text-amber-400 hover:bg-gray-800/50'}`}
+            className={`toolbar-control toolbar-control--amber ${showMemoryPanel ? 'is-active' : ''}`}
+            aria-pressed={showMemoryPanel}
             title="Agent memory & personalization"
           >
-            <Brain size={14} />
+            <Brain size={13} strokeWidth={1.8} />
             <span>Memory</span>
           </button>
 
           {/* Token limit bar */}
           <div
-            className="relative flex items-center gap-3 cursor-pointer group shrink-0 min-w-[120px] sm:min-w-[200px] md:flex-1 md:max-w-md"
+            className="relative flex items-center gap-2 cursor-pointer group shrink-0 min-w-[112px] sm:min-w-[170px] md:flex-1 md:max-w-md"
             onMouseEnter={() => setShowTokenInfo(true)}
             onMouseLeave={() => setShowTokenInfo(false)}
           >
-            <div className="flex-1 h-2 bg-gray-800 rounded-full overflow-hidden">
+            <div className="flex-1 h-1.5 bg-gray-800/80 rounded-full overflow-hidden">
               <div
                 className={`h-full transition-all duration-500 rounded-full ${tokenPercentage > 80 ? 'bg-gradient-to-r from-red-600 to-red-400' :
                   tokenPercentage > 50 ? 'bg-gradient-to-r from-yellow-600 to-yellow-400' :
-                    'bg-gradient-to-r from-cyan-600 to-cyan-400'
+                    'bg-gradient-to-r from-cyan-700 to-cyan-400'
                   }`}
                 style={{ width: `${tokenPercentage}%` }}
               />
             </div>
-            <span className={`font-mono whitespace-nowrap ${tokenPercentage > 80 ? 'text-red-400' :
-              tokenPercentage > 50 ? 'text-yellow-400' :
-                'text-gray-500'
+            <span className={`toolbar-indicator font-mono ${tokenPercentage > 80 ? 'toolbar-indicator--danger' :
+              tokenPercentage > 50 ? 'toolbar-indicator--warning' :
+                'toolbar-indicator--cyan'
               }`}>
               {totalTokens.toLocaleString()} tok
             </span>
@@ -2274,9 +2253,9 @@ const ChatBox: React.FC<ChatBoxProps> = ({
           </div>
 
           {/* Request Timer */}
-          <div className={`flex items-center gap-1.5 px-2 py-1 rounded font-mono transition-all whitespace-nowrap shrink-0 ${isThinking ? 'text-orange-400 bg-orange-500/10' : lastRequestTime !== null ? 'text-green-400' : 'text-gray-600'
-            }`} title={isThinking ? 'Request in progress...' : lastRequestTime !== null ? `Last request: ${lastRequestTime.toFixed(1)}s` : 'No requests yet'}>
-            <Clock size={14} className={isThinking ? 'animate-spin' : ''} />
+          <div className={`toolbar-indicator font-mono ${isThinking ? 'toolbar-indicator--processing' : lastRequestTime !== null ? 'toolbar-indicator--green' : ''}`}
+            title={isThinking ? 'Request in progress...' : lastRequestTime !== null ? `Last request: ${lastRequestTime.toFixed(1)}s` : 'No requests yet'}>
+            <Clock size={13} className={isThinking ? 'animate-pulse' : ''} />
             <span className="tabular-nums">
               {isThinking ? `${requestTimer.toFixed(1)}s` : lastRequestTime !== null ? `${lastRequestTime.toFixed(1)}s` : '0.0s'}
             </span>
@@ -2285,20 +2264,21 @@ const ChatBox: React.FC<ChatBoxProps> = ({
           {/* File Upload */}
           <button
             onClick={() => fileInputRef.current?.click()}
-            className="flex items-center gap-1.5 px-2 py-1 rounded transition-all whitespace-nowrap shrink-0 text-gray-500 hover:text-emerald-400 hover:bg-gray-800/50"
+            className="toolbar-control toolbar-control--green"
             title="Upload file or image"
           >
-            <Paperclip size={14} />
+            <Paperclip size={13} strokeWidth={1.8} />
             <span>Upload</span>
           </button>
 
           {/* STT (Speech-to-Text) Mic */}
           <button
             onClick={onToggleSTT}
-            className={`flex items-center gap-1.5 px-2 py-1 rounded transition-all whitespace-nowrap shrink-0 ${isRecordingSTT ? 'text-red-400 bg-red-500/10' : 'text-gray-500 hover:text-cyan-400 hover:bg-gray-800/50'}`}
+            className={`toolbar-control ${isRecordingSTT ? 'toolbar-control--red is-active' : 'toolbar-control--sky'}`}
+            aria-pressed={isRecordingSTT}
             title="Voice input"
           >
-            {isRecordingSTT ? <MicOff size={14} /> : <Mic size={14} />}
+            {isRecordingSTT ? <MicOff size={13} strokeWidth={1.8} /> : <Mic size={13} strokeWidth={1.8} />}
             <span>{isRecordingSTT ? 'Stop' : 'Mic'}</span>
           </button>
 
@@ -2312,13 +2292,15 @@ const ChatBox: React.FC<ChatBoxProps> = ({
                 setShowVoiceCall(true);
               }
             }}
-            className={`flex items-center gap-1.5 px-2 py-1 rounded transition-all whitespace-nowrap shrink-0 ${agentSettings.agentId === 'ai-studio'
-              ? 'text-gray-600 cursor-not-allowed opacity-50'
-              : showVoiceCall ? 'text-purple-400 bg-purple-500/10' : 'text-gray-500 hover:text-purple-400 hover:bg-gray-800/50'
+            className={`toolbar-control toolbar-control--purple ${agentSettings.agentId === 'ai-studio'
+              ? 'is-disabled'
+              : showVoiceCall ? 'is-active' : ''
               }`}
+            aria-pressed={showVoiceCall}
+            aria-disabled={agentSettings.agentId === 'ai-studio'}
             title={agentSettings.agentId === 'ai-studio' ? 'Live conversation is not available in Studio' : 'Live conversation'}
           >
-            <Radio size={14} className={showVoiceCall ? 'animate-pulse' : ''} />
+            <Radio size={13} strokeWidth={1.8} className={showVoiceCall ? 'animate-pulse' : ''} />
             <span>Live</span>
           </button>
 

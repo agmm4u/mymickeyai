@@ -1,3 +1,5 @@
+@import 'katex/dist/katex.min.css';
+
 @tailwind base;
 @tailwind components;
 @tailwind utilities;
@@ -286,4 +288,133 @@ body {
 .stagger-node {
     animation: node-entry 0.5s ease-out forwards;
     opacity: 0;
+}
+
+/* Shared controls and Markdown elements also used by the standalone Vite entry. */
+.header-control,
+.toolbar-control {
+    --control-color: 148, 163, 184;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    border: 1px solid transparent;
+    background: transparent;
+    transition: color 150ms ease, background-color 150ms ease, border-color 150ms ease, box-shadow 150ms ease, transform 150ms ease;
+}
+
+.header-control {
+    width: 28px;
+    height: 28px;
+    border-radius: 7px;
+    color: rgba(148, 163, 184, 0.58);
+}
+
+.header-control--green,
+.toolbar-control--green { --control-color: 52, 211, 153; }
+.header-control--cyan,
+.toolbar-control--cyan { --control-color: 103, 232, 249; }
+.header-control--red,
+.toolbar-control--red { --control-color: 251, 113, 133; }
+.header-control--purple,
+.toolbar-control--purple { --control-color: 192, 132, 252; }
+.toolbar-control--blue { --control-color: 96, 165, 250; }
+.toolbar-control--amber { --control-color: 251, 191, 36; }
+.toolbar-control--emerald { --control-color: 52, 211, 153; }
+.toolbar-control--sky { --control-color: 56, 189, 248; }
+
+.header-control:hover:not(:disabled),
+.toolbar-control:hover:not(:disabled) {
+    color: rgb(var(--control-color));
+    background: rgba(var(--control-color), 0.07);
+    transform: translateY(-1px);
+}
+
+.header-control.is-active:not(:disabled),
+.toolbar-control.is-active:not(:disabled) {
+    color: rgb(var(--control-color));
+    border-color: rgba(var(--control-color), 0.16);
+    background: rgba(var(--control-color), 0.12);
+    box-shadow: 0 4px 12px rgba(var(--control-color), 0.16);
+    transform: translateY(-1px);
+}
+
+.header-control.is-active:hover:not(:disabled),
+.toolbar-control.is-active:hover:not(:disabled) {
+    color: rgb(var(--control-color));
+    border-color: rgba(var(--control-color), 0.2);
+    background: rgba(var(--control-color), 0.14);
+    box-shadow: 0 4px 14px rgba(var(--control-color), 0.2);
+    transform: translateY(-1px);
+}
+
+.header-control:focus-visible,
+.toolbar-control:focus-visible {
+    outline: 1px solid rgba(var(--control-color), 0.6);
+    outline-offset: 2px;
+}
+
+.toolbar-control {
+    min-height: 25px;
+    flex: 0 0 auto;
+    gap: 5px;
+    padding: 3px 7px;
+    border-radius: 5px;
+    color: rgba(var(--control-color), 0.58);
+    font-size: 10px;
+    line-height: 1.2;
+    white-space: nowrap;
+}
+
+.toolbar-control:disabled,
+.toolbar-control.is-disabled,
+.toolbar-control.is-disabled:hover {
+    color: rgba(148, 163, 184, 0.32);
+    cursor: not-allowed;
+    opacity: 0.68;
+    transform: none;
+}
+
+.toolbar-indicator {
+    display: inline-flex;
+    min-height: 24px;
+    flex: 0 0 auto;
+    align-items: center;
+    gap: 5px;
+    padding: 3px 6px;
+    color: rgba(148, 163, 184, 0.56);
+    font-size: 10px;
+    white-space: nowrap;
+}
+
+.toolbar-indicator--cyan { color: rgba(103, 232, 249, 0.68); }
+.toolbar-indicator--green { color: rgba(52, 211, 153, 0.75); }
+.toolbar-indicator--processing { color: rgba(251, 191, 36, 0.9); background: rgba(245, 158, 11, 0.07); }
+.toolbar-indicator--warning { color: rgba(251, 191, 36, 0.9); }
+.toolbar-indicator--danger { color: rgba(251, 113, 133, 0.95); }
+
+.markdown-inline-code {
+    border: 1px solid rgba(148, 163, 184, 0.16);
+    border-radius: 5px;
+    background: rgba(30, 41, 59, 0.62);
+    color: #f0abfc;
+    font-size: 0.88em;
+    padding: 0.12em 0.4em;
+}
+
+.markdown-body .markdown-list { padding-left: 1.6em; }
+.markdown-body .markdown-list--unordered { list-style-type: disc; }
+.markdown-body .markdown-list--ordered { list-style-type: decimal; }
+.markdown-body .markdown-task-item { display: flex; align-items: flex-start; gap: 0.6em; list-style: none; padding-left: 0; }
+.markdown-task-check { display: inline-flex; width: 1em; height: 1em; flex: 0 0 auto; align-items: center; justify-content: center; margin-top: 0.35em; border: 1px solid #475569; border-radius: 3px; color: #08110f; }
+.markdown-task-check.is-checked { border-color: #34d399; background: #34d399; }
+.markdown-table-wrap { max-width: 100%; margin: 0.9em 0; overflow-x: auto; border: 1px solid rgba(148, 163, 184, 0.14); border-radius: 8px; }
+.markdown-video { max-width: min(100%, 36rem); margin: 0.8em 0; overflow: hidden; border: 1px solid rgba(148, 163, 184, 0.16); border-radius: 8px; background: #0d0d0d; }
+.markdown-video video { display: block; width: 100%; height: auto; }
+.markdown-video-download { display: flex; align-items: center; gap: 5px; padding: 6px 10px; color: #67e8f9; font-size: 11px; }
+.markdown-body .katex-display { max-width: 100%; overflow-x: auto; overflow-y: hidden; padding: 0.25em 0; }
+.markdown-body pre { max-width: 100%; overflow-x: auto; }
+
+@media (prefers-reduced-motion: reduce) {
+    .header-control,
+    .toolbar-control { transition: none; }
 }
