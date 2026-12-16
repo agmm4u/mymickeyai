@@ -27,8 +27,8 @@ const Overlay: React.FC<OverlayProps> = ({ active, onActivate, agentName = 'My M
       {/* Background Grid Pattern */}
       <div className="absolute inset-0 opacity-[0.03] pointer-events-none bg-[linear-gradient(rgba(16,185,129,0.2)_1px,transparent_1px),linear-gradient(90deg,rgba(16,185,129,0.2)_1px,transparent_1px)] bg-[length:40px_40px]"></div>
 
-      <div className="flex-1 overflow-hidden flex flex-col items-center justify-center relative z-10 px-2 sm:px-8 md:px-16 py-2 sm:py-4 min-h-0 h-full max-h-screen">
-        <div className="w-full max-w-[100vw] mb-4 sm:mb-6 flex justify-center overflow-hidden flex-shrink min-h-0 px-2 sm:px-6">
+      <div className="cyber-welcome-content flex-1 overflow-hidden flex flex-col items-center justify-center relative z-10 px-2 sm:px-8 md:px-16 py-2 sm:py-4 min-h-0 h-full max-h-screen">
+        <div className="cyber-ascii-logo w-full max-w-[100vw] mb-4 sm:mb-6 flex justify-center overflow-hidden flex-shrink min-h-0 px-2 sm:px-6">
           <pre
             className="font-mono select-none whitespace-pre inline-block leading-tight w-full text-center"
             style={{

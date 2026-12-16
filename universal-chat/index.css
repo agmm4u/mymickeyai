@@ -562,6 +562,19 @@ body {
     background-image: radial-gradient(ellipse at 50% 42%, rgba(16, 185, 129, 0.045), transparent 42%), radial-gradient(ellipse at 50% 100%, rgba(34, 211, 238, 0.035), transparent 55%);
 }
 
+.cyber-ascii-logo.cyber-ascii-logo { flex-shrink: 0; }
+
+@media (max-height: 600px) {
+    .cyber-welcome-content.cyber-welcome-content {
+        justify-content: flex-start;
+        overflow-x: hidden;
+        overflow-y: auto;
+        scrollbar-width: none;
+    }
+
+    .cyber-welcome-content.cyber-welcome-content::-webkit-scrollbar { display: none; }
+}
+
 .chat-workspace {
     background-color: #080b10;
     background-image:
