@@ -1742,7 +1742,7 @@ const ChatBox: React.FC<ChatBoxProps> = ({
   };
 
   return (
-    <main className="relative flex-grow bg-black/20 flex flex-col overflow-hidden z-10">
+    <main className="chat-workspace relative flex-grow bg-black/20 flex flex-col overflow-hidden z-10">
 
 
       <div className="flex-1 flex flex-col relative overflow-hidden bg-black/10 min-h-0">
@@ -2820,7 +2820,7 @@ const ChatBox: React.FC<ChatBoxProps> = ({
       )}
 
       {/* Universal Input Bar - Gaming Style */}
-      <div className="flex-shrink-0 relative z-40 px-3 py-2 border-t border-gray-800/50 bg-[#0a0a0a]/90 backdrop-blur-xl flex items-end gap-3">
+      <div className="chat-composer-surface flex-shrink-0 relative z-40 px-3 py-2 border-t border-gray-800/50 bg-[#0a0a0a]/90 backdrop-blur-xl flex items-end gap-3">
         <input
           type="file"
           ref={fileInputRef}
