@@ -2,90 +2,81 @@
 import { SettingsState, NavItem } from './types';
 
 /**
- * PROVIDER_CONFIG - All 7 AI providers supported by backend
- * 
- * No API keys needed here - all calls go through secure backend
- * Backend route: /api/studio/chat
+ * PROVIDER_CONFIG - Display only; backend decides actual provider per agent
+ * All calls go through secure backend which resolves provider from agentId
  */
 export const PROVIDER_CONFIG = [
   {
-    id: 'anthropic',
-    name: 'Anthropic',
-    icon: '🅰️',
-    models: ['claude-sonnet-4-20250514', 'claude-3-opus', 'claude-3-haiku'],
-    status: 'active'
-  },
-  {
     id: 'mistral',
-    name: 'Mistral',
-    icon: '🌀',
-    models: ['mistral-large-2411', 'mistral-medium', 'mixtral-8x7b'],
-    status: 'active'
-  },
-  {
-    id: 'xai',
-    name: 'xAI',
-    icon: '✖️',
-    models: ['grok-3', 'grok-2-mini'],
-    status: 'active'
-  },
-  {
-    id: 'cerebras',
-    name: 'Cerebras',
+    name: 'My Mickey AI',
     icon: '🧠',
-    models: ['llama-3.3-70b'],
-    status: 'active'
-  },
-  {
-    id: 'groq',
-    name: 'Groq',
-    icon: '⚡',
-    models: ['llama-3.3-70b-specdec', 'mixtral-8x7b', 'gemma-7b'],
-    status: 'active'
-  },
-  {
-    id: 'openai',
-    name: 'OpenAI',
-    icon: '🤖',
-    models: ['gpt-4.1', 'gpt-4-turbo', 'gpt-3.5-turbo'],
-    status: 'active'
-  },
-  {
-    id: 'gemini',
-    name: 'Gemini',
-    icon: '💎',
-    models: ['gemini-2.0-flash', 'gemini-1.5-pro', 'gemini-ultra'],
+    models: [
+      { id: 'mistral-small-latest', name: 'Mistral Small' },
+      { id: 'mistral-large-latest', name: 'Mistral Large' }
+    ],
+    defaultModel: 'mistral-small-latest',
+    description: 'Powered by My Mickey AI with automatic fallback',
     status: 'active'
   }
 ];
 
+// Agent Voice Mapping - ElevenLabs voice IDs for each agent
+// Female agents use female voices, Male agents use male voices
+export const AGENT_VOICE_MAP: Record<string, { voiceId: string; name: string; gender: 'female' | 'male' }> = {
+  // Female Agents (6)
+  'mrs-boss': { voiceId: 'MF3mGyEYCl7XYWbV9V6O', name: 'Elli', gender: 'female' },           // Professional, authoritative
+  'julie-girlfriend': { voiceId: 'EXAVITQu4vr4xnSDxMaL', name: 'Sarah', gender: 'female' }, // Warm, romantic
+  'emma-emotional': { voiceId: '21m00Tcm4TlvDq8ikWAM', name: 'Rachel', gender: 'female' },  // Empathetic, caring
+  'drama-queen': { voiceId: 'AZnzlk1XvdvUeBnXmlld', name: 'Domi', gender: 'female' },       // Dramatic, theatrical
+  'chef-biew': { voiceId: 'ThT5KcBeYPX3keUQqHPh', name: 'Dorothy', gender: 'female' },      // Warm, culinary
+  'nid-gaming': { voiceId: 'jsCqWAovK2LkecY7zXl4', name: 'Freya', gender: 'female' },       // Energetic, gamer
+
+  // Male Agents (12)
+  'einstein': { voiceId: 'pqHfZKP75CvOlQylNhV4', name: 'Bill', gender: 'male' },            // Wise, educational
+  'tech-wizard': { voiceId: 'ErXwobaYiN019PkySvjV', name: 'Antoni', gender: 'male' },       // Tech-savvy
+  'travel-buddy': { voiceId: 'TxGEqnHWrfWFTfGW9XjX', name: 'Josh', gender: 'male' },        // Adventurous
+  'fitness-guru': { voiceId: 'VR6AewLTigWG4xSOukaG', name: 'Arnold', gender: 'male' },      // Energetic, motivational
+  'comedy-king': { voiceId: 'yoZ06aMxZJJ28mfd3POQ', name: 'Sam', gender: 'male' },          // Funny, witty
+  'chess-player': { voiceId: 'pNInz6obpgDQGcFmaJgB', name: 'Adam', gender: 'male' },        // Strategic, calm
+  'professor-astrology': { voiceId: 'ODq5zmih8GrVes37Dizd', name: 'Patrick', gender: 'male' }, // Mystical, wise
+  'ben-sega': { voiceId: 'g5CIjZEefAph4nQFvHAz', name: 'Ethan', gender: 'male' },           // Retro, nostalgic
+  'bishop-burger': { voiceId: 'SOYHLrjzK2X1ezoPC6cr', name: 'Harry', gender: 'male' },      // Fun, hungry
+  'knight-logic': { voiceId: 'N2lVS1w4EtoT3dr4eOWO', name: 'Callum', gender: 'male' },      // Strategic
+  'lazy-pawn': { voiceId: 'ZQe5CZNOzWyzPSCn5a3c', name: 'James', gender: 'male' },          // Relaxed, chill
+  'rook-jokey': { voiceId: 'bVMeCyTHy58xNoL34h3p', name: 'Jeremy', gender: 'male' },        // Playful, humorous
+
+  // Default fallback
+  'default': { voiceId: 'EXAVITQu4vr4xnSDxMaL', name: 'Sarah', gender: 'female' },
+};
+
 export const DEFAULT_SETTINGS: SettingsState = {
   customPrompt: "You are a helpful assistant.",
-  agentName: "Neural Companion",
+  agentName: "AI Assistant",
+  agentId: "default",
   temperature: 0.7,
-  maxTokens: 2048,
-  provider: 'anthropic',  // Default to Anthropic (Claude) - reliable and fast
-  model: "claude-sonnet-4-20250514",
+  maxTokens: 8192,
+  provider: 'openai',
+  model: 'gpt-4o',
   activeTool: 'none',
   workspaceMode: 'CHAT',
   portalUrl: 'https://www.google.com/search?igu=1',
   canvas: {
-    content: "// AGENT_DIRECTIVE: Collaborative workspace active.\n\nReady for synthesis.",
+    content: "// Welcome to the workspace!\n\nStart typing or ask the AI to generate content.",
     type: 'text',
-    title: 'Neural_Canvas_01'
+    title: 'Workspace'
   }
 };
 
 export const NAV_ITEMS: NavItem[] = [
-  { label: 'Create Image', icon: '🎨', tool: 'image_gen', description: 'Visual synthesis module' },
-  { label: 'Thinking', icon: '💡', tool: 'thinking', description: 'Chain-of-thought processing' },
-  { label: 'Deep Research', icon: '🔭', tool: 'deep_research', description: 'Multi-layer semantic analysis' },
-  { label: 'Web Portal', icon: '🌐', tool: 'browser', description: 'Interactive web integration' },
-  { label: 'Study and Learn', icon: '📚', tool: 'study', description: 'Pedagogical core enabled' },
-  { label: 'Web Search', icon: '🔍', tool: 'web_search', description: 'Real-time global grounding' },
-  { label: 'Canvas', icon: '🖌️', tool: 'canvas', description: 'Creative writing workspace' },
-  { label: 'Quizzes', icon: '📝', tool: 'quizzes', description: 'Knowledge testing protocol' },
-  { label: 'Canvas App', icon: '💻', tool: 'canvas_app', description: 'Full-stack code generation studio' }
+  { label: 'Create Image', icon: '🎨', tool: 'image_gen', description: 'Generate images with AI' },
+  { label: 'Thinking', icon: '💡', tool: 'thinking', description: 'Step-by-step reasoning' },
+  { label: 'Deep Research', icon: '🔭', tool: 'deep_research', description: 'In-depth analysis' },
+  { label: 'Web Portal', icon: '🌐', tool: 'browser', description: 'Browse the web' },
+  { label: 'Study and Learn', icon: '📚', tool: 'study', description: 'Educational assistance' },
+  { label: 'Web Search', icon: '🔍', tool: 'web_search', description: 'Search the internet' },
+  { label: 'Canvas', icon: '🖌️', tool: 'canvas', description: 'Writing workspace' },
+  { label: 'Quizzes', icon: '📝', tool: 'quizzes', description: 'Test your knowledge' },
+  { label: 'Canvas App', icon: '💻', tool: 'canvas_app', description: 'Build apps with code' }
 ];
 
 export const NEURAL_PRESETS: Record<string, { prompt: string; temp: number }> = {

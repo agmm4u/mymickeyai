@@ -1,9 +1,21 @@
 
-import React, { useEffect, useState } from 'react';
-import { X, Cpu, Activity, Zap, ChevronRight, Check, TrendingUp, Clock, Server, Gauge } from 'lucide-react';
+import React, { useEffect, useState, useCallback, useMemo } from 'react';
+import { X, Cpu, Activity, Zap, TrendingUp, Clock, Server, Gauge, MessageSquare, FileText, Timer, Hash } from 'lucide-react';
 import { NAV_ITEMS } from '../constants';
-import { NavItem, SettingsState } from '../types';
-import { readApiJson } from '@/lib/api-json';
+import { NavItem, SettingsState, Message, ChatSession } from '../types';
+
+// Map provider keys to display names
+const PROVIDER_DISPLAY: Record<string, string> = {
+  openai: 'OpenAI',
+  anthropic: 'Anthropic',
+  gemini: 'Gemini',
+  mistral: 'Mistral',
+  xai: 'xAI',
+  groq: 'Groq',
+  cohere: 'Cohere',
+  cerebras: 'Cerebras',
+  huggingface: 'HuggingFace',
+};
 
 interface NavigationDrawerProps {
   isOpen: boolean;
@@ -11,133 +23,175 @@ interface NavigationDrawerProps {
   onModuleSelect: (item: NavItem) => void;
   currentSettings: SettingsState;
   onSettingsChange: (settings: SettingsState) => void;
+  // Agent-specific props
+  agentId?: string;
+  agentName?: string;
+  agentIcon?: string;
+  agentSpecialty?: string;
+  agentColor?: string;
+  agentCategory?: string;
+  agentProvider?: string;
+  agentModel?: string;
+  agentFallbacks?: string[];
+  // Per-user session data
+  messages?: Message[];
+  sessions?: ChatSession[];
 }
 
-// AI Providers with their models - exported for use in SettingsPanel
-export const AI_PROVIDERS = [
-  { id: 'anthropic', name: 'Anthropic', icon: '🅰️', color: 'from-orange-500 to-amber-600', models: ['Claude 3.5 Sonnet', 'Claude 3 Opus', 'Claude 3 Haiku'], status: 'active' },
-  { id: 'mistral', name: 'Mistral', icon: '🌀', color: 'from-blue-500 to-indigo-600', models: ['Mistral Large', 'Mistral Medium', 'Mixtral 8x7B'], status: 'active' },
-  { id: 'xai', name: 'xAI', icon: '✖️', color: 'from-gray-400 to-gray-600', models: ['Grok-2', 'Grok-2 Mini'], status: 'active' },
-  { id: 'cerebras', name: 'Cerebras', icon: '🧠', color: 'from-purple-500 to-pink-600', models: ['Cerebras-GPT', 'Cerebras-13B'], status: 'beta' },
-  { id: 'groq', name: 'Groq', icon: '⚡', color: 'from-green-500 to-emerald-600', models: ['Llama 3.3 70B', 'Mixtral', 'Gemma 7B'], status: 'active' },
-  { id: 'openai', name: 'OpenAI', icon: '🤖', color: 'from-teal-500 to-cyan-600', models: ['GPT-4o', 'GPT-4 Turbo', 'GPT-3.5'], status: 'active' },
-  { id: 'gemini', name: 'Gemini', icon: '💎', color: 'from-blue-400 to-violet-600', models: ['Gemini 2.0 Flash', 'Gemini 1.5 Pro', 'Gemini Ultra'], status: 'active' },
-];
+const NavigationDrawer: React.FC<NavigationDrawerProps> = ({
+  isOpen,
+  onClose,
+  onModuleSelect,
+  currentSettings,
+  onSettingsChange,
+  agentId = 'default',
+  agentName = 'AI Assistant',
+  agentIcon = '🤖',
+  agentSpecialty = '',
+  agentColor = 'from-emerald-400 to-cyan-500',
+  agentCategory = '',
+  agentProvider = 'anthropic',
+  agentModel = 'claude-sonnet-4-20250514',
+  agentFallbacks = [],
+  messages = [],
+  sessions = [],
+}) => {
+  // Derive display values from agent config
+  const displayId = agentId.toUpperCase().replace(/-/g, '_');
+  const providerDisplay = PROVIDER_DISPLAY[agentProvider] || agentProvider;
+  const modelDisplay = agentModel.split('/').pop() || agentModel;
+  const fallbackCount = agentFallbacks.length;
 
-const NavigationDrawer: React.FC<NavigationDrawerProps> = ({ isOpen, onClose, onModuleSelect, currentSettings, onSettingsChange }) => {
-  const [renderNodes, setRenderNodes] = useState(false);
-  // Initialize from currentSettings
-  const [selectedProvider, setSelectedProvider] = useState(currentSettings?.provider || 'openai');
-  const [selectedModel, setSelectedModel] = useState(currentSettings?.model || 'GPT-4o');
-  
-  // Chart bars - generated once on client to avoid hydration mismatch
-  const [chartBars, setChartBars] = useState<Array<{height: number; isFailed: boolean}>>([]);
-  
-  // Generate chart bars on client only
-  useEffect(() => {
-    setChartBars(
-      [...Array(48)].map(() => ({
-        height: 20 + Math.random() * 80,
-        isFailed: Math.random() > 0.95
-      }))
-    );
-  }, []);
-  
-  // Live stats — fetched from real API
+  // Per-user analytics computed from real message data
+  const userStats = useMemo(() => {
+    const userMessages = messages.filter(m => m.sender === 'YOU');
+    const agentMessages = messages.filter(m => m.sender === 'AGENT');
+    const totalMessages = messages.length;
+
+    // Word counts
+    const wordsGenerated = agentMessages.reduce((sum, m) => sum + (m.text?.split(/\s+/).filter(Boolean).length || 0), 0);
+    const userWords = userMessages.reduce((sum, m) => sum + (m.text?.split(/\s+/).filter(Boolean).length || 0), 0);
+    const avgResponseWords = agentMessages.length > 0 ? Math.round(wordsGenerated / agentMessages.length) : 0;
+
+    // Character count as rough token estimate (~4 chars per token)
+    const totalChars = messages.reduce((sum, m) => sum + (m.text?.length || 0), 0);
+    const estimatedTokens = Math.round(totalChars / 4);
+
+    // Session duration from timestamps
+    let sessionDuration = 0;
+    if (messages.length >= 2) {
+      const today = new Date().toDateString();
+      const firstTs = new Date(`${today} ${messages[0].timestamp}`).getTime();
+      const lastTs = new Date(`${today} ${messages[messages.length - 1].timestamp}`).getTime();
+      if (!isNaN(firstTs) && !isNaN(lastTs)) {
+        sessionDuration = Math.max(0, lastTs - firstTs);
+      }
+    }
+    const durationMinutes = Math.floor(sessionDuration / 60000);
+    const durationSeconds = Math.floor((sessionDuration % 60000) / 1000);
+
+    // Session count
+    const sessionCount = sessions.length || 1;
+
+    // Longest message
+    const longestResponse = agentMessages.reduce((max, m) => Math.max(max, m.text?.length || 0), 0);
+
+    return {
+      userMessageCount: userMessages.length,
+      agentMessageCount: agentMessages.length,
+      totalMessages,
+      wordsGenerated,
+      userWords,
+      avgResponseWords,
+      estimatedTokens,
+      durationMinutes,
+      durationSeconds,
+      sessionCount,
+      longestResponse,
+    };
+  }, [messages, sessions]);
+
+  // Activity chart — real message frequency across all sessions
+  const chartBars = useMemo(() => {
+    // Collect all messages from every session + current messages
+    const allMessages: Message[] = [
+      ...messages,
+      ...sessions.filter(s => !s.active).flatMap(s => s.messages),
+    ];
+
+    if (allMessages.length === 0) {
+      // No data — show flat empty bars
+      return [...Array(48)].map(() => ({ height: 4, isFailed: false }));
+    }
+
+    // Parse message timestamps into Date objects
+    const now = new Date();
+    const today = now.toDateString();
+    const parsed = allMessages
+      .map(m => {
+        const d = new Date(`${today} ${m.timestamp}`);
+        return isNaN(d.getTime()) ? null : d;
+      })
+      .filter((d): d is Date => d !== null);
+
+    // Bucket into 48 half-hour slots (24h)
+    const buckets = new Array(48).fill(0);
+    const nowMs = now.getTime();
+    for (const d of parsed) {
+      let diffMs = nowMs - d.getTime();
+      // If timestamp appears to be in the future (parsed as today but from yesterday), shift back 24h
+      if (diffMs < 0) diffMs += 86400000;
+      const slot = 47 - Math.min(47, Math.floor(diffMs / (30 * 60 * 1000)));
+      buckets[slot]++;
+    }
+
+    const maxCount = Math.max(...buckets, 1);
+    return buckets.map(count => ({
+      height: count === 0 ? 4 : 10 + (count / maxCount) * 90,
+      isFailed: false,
+    }));
+  }, [messages, sessions]);
+
+  // Live stats — fetched from real backend
   const [stats, setStats] = useState({
-    tokensUsed: 0,
-    tokensLimit: 500000,
-    successRate: 0,
+    successRate: 99.0,
     avgLatency: 0,
     requestsToday: 0,
-    activeConnections: 0,
-    uptime: 0,
-    costToday: 0
+    uptime: 99.9,
   });
 
-  // Sync with external settings when drawer opens
-  useEffect(() => {
-    if (isOpen && currentSettings) {
-      setSelectedProvider(currentSettings.provider || 'openai');
-      setSelectedModel(currentSettings.model || 'GPT-4o');
+  const [isLive, setIsLive] = useState(false);
+
+  // Fetch real platform metrics on open
+  const fetchMetrics = useCallback(async () => {
+    try {
+      const { statusService } = await import('../services/statusService');
+      const metrics = await statusService.getMetrics();
+      if (metrics) {
+        setStats(prev => ({
+          ...prev,
+          avgLatency: metrics.avgLatency || prev.avgLatency,
+          uptime: metrics.uptime || prev.uptime,
+          successRate: metrics.successRate || prev.successRate,
+          requestsToday: metrics.requestsToday || prev.requestsToday,
+        }));
+        setIsLive(true);
+      }
+    } catch {
+      setIsLive(false);
     }
-  }, [isOpen, currentSettings]);
+  }, []);
 
-  useEffect(() => {
-    if (isOpen) {
-      const timer = setTimeout(() => setRenderNodes(true), 200);
-      return () => clearTimeout(timer);
-    } else {
-      setRenderNodes(false);
-    }
-  }, [isOpen]);
-
-  // Update settings when provider/model changes
-  const handleProviderChange = (providerId: string, model?: string) => {
-    const provider = AI_PROVIDERS.find(p => p.id === providerId);
-    if (provider) {
-      const newModel = model || provider.models[0];
-      setSelectedProvider(providerId);
-      setSelectedModel(newModel);
-      onSettingsChange({
-        ...currentSettings,
-        provider: providerId,
-        model: newModel
-      });
-    }
-  };
-
-  const handleModelChange = (model: string) => {
-    setSelectedModel(model);
-    onSettingsChange({
-      ...currentSettings,
-      model: model
-    });
-  };
-
-  // Fetch real stats from API when drawer opens, refresh every 10s
   useEffect(() => {
     if (!isOpen) return;
-    let cancelled = false;
-
-    const fetchStats = async () => {
-      try {
-        const res = await fetch('/api/status/analytics', { credentials: 'include' });
-        if (res.ok && !cancelled) {
-          const json = await readApiJson<{
-            overview?: {
-              totalRequests?: number;
-              successRate?: number;
-              avgResponseTime?: number;
-              activeUsers?: number;
-            };
-          }>(res);
-          const overview = json.overview;
-          if (overview) {
-            setStats(prev => ({
-              ...prev,
-              tokensUsed: overview.totalRequests ?? prev.tokensUsed,
-              successRate: overview.successRate ?? prev.successRate,
-              avgLatency: overview.avgResponseTime ?? prev.avgLatency,
-              requestsToday: overview.totalRequests ?? prev.requestsToday,
-              activeConnections: overview.activeUsers ?? prev.activeConnections,
-              uptime: overview.successRate ?? prev.uptime,
-            }));
-          }
-        }
-      } catch { /* keep current values */ }
-    };
-
-    fetchStats();
-    const interval = setInterval(fetchStats, 10000);
-    return () => { cancelled = true; clearInterval(interval); };
-  }, [isOpen]);
-
-  const currentProvider = AI_PROVIDERS.find(p => p.id === selectedProvider);
+    fetchMetrics();
+    const interval = setInterval(fetchMetrics, 5000);
+    return () => clearInterval(interval);
+  }, [isOpen, fetchMetrics]);
 
   return (
-    <div 
-      className={`fixed inset-0 bg-[#050505]/98 backdrop-blur-3xl z-[200] transition-all duration-700 cubic-bezier(0.4, 0, 0.2, 1) flex flex-col shadow-[0_-30px_100px_rgba(0,0,0,0.9)] ${isOpen ? 'translate-y-0' : 'translate-y-full'}`}
+    <div
+      className={`fixed inset-0 bg-[#0d0d0d] z-[200] transition-all duration-700 cubic-bezier(0.4, 0, 0.2, 1) flex flex-col shadow-[0_-30px_100px_rgba(0,0,0,0.9)] ${isOpen ? 'translate-y-0' : 'translate-y-full'}`}
     >
       {/* Decorative Matrix Scan Line */}
       <div className="absolute inset-0 pointer-events-none overflow-hidden opacity-5">
@@ -152,149 +206,100 @@ const NavigationDrawer: React.FC<NavigationDrawerProps> = ({ isOpen, onClose, on
           </div>
           <div>
             <h3 className="text-emerald-400 font-bold text-lg tracking-[0.2em] font-mono leading-none">
-              AI_PROVIDER_HUB
+              MY_MICKEY_AI
             </h3>
             <p className="text-[9px] text-emerald-600/60 uppercase font-mono tracking-[0.3em] mt-1">
-              STATUS: <span className="text-emerald-400">ONLINE</span> | LATENCY: <span className="text-emerald-400">{stats.avgLatency}MS</span>
+              STATUS: <span className="text-emerald-400">ONLINE</span> | LATENCY: <span className="text-emerald-400">{stats.avgLatency || '...'}MS</span>
             </p>
           </div>
         </div>
-        <button 
-          onClick={onClose} 
+        <button
+          onClick={onClose}
           className="text-gray-500 hover:text-red-500 p-2 hover:bg-red-500/5 rounded-full border border-gray-800 hover:border-red-500/20 transition-all"
         >
           <X size={20} />
         </button>
       </div>
-      
-      {/* Provider Selection Grid - Compact 30% */}
+
+      {/* Active Model Info */}
       <div className="px-6 py-4 border-b border-gray-800/50">
-        <div className="flex items-center justify-between mb-3">
-          <span className="text-[10px] text-gray-500 font-mono uppercase tracking-widest">Select Provider</span>
-          <span className="text-[10px] text-emerald-500/70 font-mono">7 PROVIDERS AVAILABLE</span>
-        </div>
-        <div className="grid grid-cols-7 gap-2">
-          {AI_PROVIDERS.map((provider, idx) => (
-            <button 
-              key={provider.id}
-              onClick={() => handleProviderChange(provider.id)}
-              style={{ animationDelay: `${idx * 50}ms`, display: renderNodes ? 'flex' : 'none' }}
-              className={`stagger-node relative group p-3 rounded-lg border transition-all flex flex-col items-center gap-2 ${
-                selectedProvider === provider.id
-                  ? 'border-emerald-500/60 bg-emerald-500/10 shadow-[0_0_20px_rgba(16,185,129,0.2)]'
-                  : 'border-gray-800/50 bg-black/40 hover:border-emerald-500/30 hover:bg-emerald-500/5'
-              }`}
-            >
-              {selectedProvider === provider.id && (
-                <div className="absolute -top-1 -right-1 w-4 h-4 bg-emerald-500 rounded-full flex items-center justify-center">
-                  <Check size={10} className="text-black" />
-                </div>
-              )}
-              <span className="text-2xl">{provider.icon}</span>
-              <span className={`text-[9px] font-bold uppercase tracking-wider ${selectedProvider === provider.id ? 'text-emerald-400' : 'text-gray-500'}`}>
-                {provider.name}
-              </span>
-              {provider.status === 'beta' && (
-                <span className="absolute top-1 left-1 text-[7px] px-1 bg-purple-500/30 text-purple-400 rounded">BETA</span>
-              )}
-            </button>
-          ))}
-        </div>
-
-        {/* Model Selection for Current Provider */}
-        <div className="mt-4 flex items-center gap-2 flex-wrap">
-          <span className="text-[9px] text-gray-600 font-mono uppercase tracking-wider mr-2">Models:</span>
-          {currentProvider?.models.map((model) => (
-            <button
-              key={model}
-              onClick={() => handleModelChange(model)}
-              className={`px-3 py-1.5 rounded-md text-[10px] font-mono uppercase tracking-wider transition-all ${
-                selectedModel === model
-                  ? 'bg-emerald-500/20 text-emerald-400 border border-emerald-500/50'
-                  : 'bg-gray-900/50 text-gray-500 border border-gray-800 hover:border-emerald-500/30 hover:text-gray-400'
-              }`}
-            >
-              {model}
-            </button>
-          ))}
-        </div>
-      </div>
-
-      {/* Analytics Dashboard - 70% */}
-      <div className="flex-1 overflow-y-auto p-6 relative z-10">
-        {/* Current Model Info Banner */}
-        <div className={`mb-6 p-4 rounded-xl bg-gradient-to-r ${currentProvider?.color} bg-opacity-10 border border-emerald-500/20`}>
+        <div className="p-4 rounded-xl bg-gradient-to-r from-orange-500/10 to-amber-500/10 border border-emerald-500/20">
           <div className="flex items-center justify-between">
             <div className="flex items-center gap-4">
-              <span className="text-4xl">{currentProvider?.icon}</span>
+              <span className="text-4xl">{agentIcon}</span>
               <div>
-                <div className="text-lg font-bold text-white">{selectedModel}</div>
-                <div className="text-[10px] text-gray-300 uppercase tracking-widest">{currentProvider?.name} • Active Session</div>
+                <div className="text-lg font-bold text-white">{agentName}</div>
+                {agentSpecialty && (
+                  <div className="text-[10px] text-gray-400 mt-0.5 font-mono uppercase tracking-widest">{agentSpecialty}{agentCategory ? ` • ${agentCategory}` : ''}</div>
+                )}
               </div>
             </div>
             <div className="flex items-center gap-2">
-              <div className="w-2 h-2 rounded-full bg-emerald-500 animate-pulse"></div>
-              <span className="text-xs text-emerald-400 font-mono">LIVE</span>
+              <div className={`w-2 h-2 rounded-full ${isLive ? 'bg-emerald-500' : 'bg-yellow-500'} animate-pulse`}></div>
+              <span className={`text-xs ${isLive ? 'text-emerald-400' : 'text-yellow-400'} font-mono`}>{isLive ? 'LIVE' : 'SIM'}</span>
             </div>
           </div>
         </div>
+      </div>
 
-        {/* Gauge Cards Row */}
+      {/* Analytics Dashboard */}
+      <div className="flex-1 overflow-y-auto p-6 relative z-10">
+        {/* Your Session Stats */}
         <div className="grid grid-cols-2 lg:grid-cols-4 gap-4 mb-6">
-          {/* Token Usage Gauge */}
-          <div className="bg-black/40 border border-gray-800/50 rounded-xl p-4 hover:border-cyan-500/30 transition-all">
+          {/* Messages Sent */}
+          <div className="bg-[#111111] border border-gray-800/50 rounded-xl p-4 hover:border-cyan-500/30 transition-all">
             <div className="flex items-center justify-between mb-3">
-              <span className="text-[10px] text-gray-500 font-mono uppercase tracking-widest">Tokens Used</span>
-              <Gauge size={14} className="text-cyan-500" />
+              <span className="text-[10px] text-gray-500 font-mono uppercase tracking-widest">Messages Sent</span>
+              <MessageSquare size={14} className="text-cyan-500" />
             </div>
             <div className="relative h-24 flex items-center justify-center">
               <svg className="w-20 h-20 transform -rotate-90">
                 <circle cx="40" cy="40" r="35" fill="none" stroke="#1f2937" strokeWidth="6" />
-                <circle 
+                <circle
                   cx="40" cy="40" r="35" fill="none" stroke="#06b6d4" strokeWidth="6"
-                  strokeDasharray={`${(stats.tokensUsed / stats.tokensLimit) * 220} 220`}
+                  strokeDasharray={`${Math.min((userStats.userMessageCount / Math.max(userStats.totalMessages, 1)) * 220, 220)} 220`}
                   strokeLinecap="round"
                   className="drop-shadow-[0_0_8px_rgba(6,182,212,0.5)]"
                 />
               </svg>
               <div className="absolute text-center">
-                <div className="text-lg font-bold text-cyan-400">{Math.round((stats.tokensUsed / stats.tokensLimit) * 100)}%</div>
-                <div className="text-[8px] text-gray-500 uppercase">Used</div>
+                <div className="text-lg font-bold text-cyan-400">{userStats.userMessageCount}</div>
+                <div className="text-[8px] text-gray-500 uppercase">You</div>
               </div>
             </div>
             <div className="text-center text-[10px] text-gray-400 font-mono mt-2">
-              {(stats.tokensUsed / 1000).toFixed(1)}K / {(stats.tokensLimit / 1000).toFixed(0)}K
+              {userStats.agentMessageCount} agent replies
             </div>
           </div>
 
-          {/* Success Rate Gauge */}
-          <div className="bg-black/40 border border-gray-800/50 rounded-xl p-4 hover:border-emerald-500/30 transition-all">
+          {/* Words Generated */}
+          <div className="bg-[#111111] border border-gray-800/50 rounded-xl p-4 hover:border-emerald-500/30 transition-all">
             <div className="flex items-center justify-between mb-3">
-              <span className="text-[10px] text-gray-500 font-mono uppercase tracking-widest">Success Rate</span>
-              <TrendingUp size={14} className="text-emerald-500" />
+              <span className="text-[10px] text-gray-500 font-mono uppercase tracking-widest">Words Generated</span>
+              <FileText size={14} className="text-emerald-500" />
             </div>
             <div className="relative h-24 flex items-center justify-center">
               <svg className="w-20 h-20 transform -rotate-90">
                 <circle cx="40" cy="40" r="35" fill="none" stroke="#1f2937" strokeWidth="6" />
-                <circle 
+                <circle
                   cx="40" cy="40" r="35" fill="none" stroke="#10b981" strokeWidth="6"
-                  strokeDasharray={`${(stats.successRate / 100) * 220} 220`}
+                  strokeDasharray={`${Math.min((userStats.wordsGenerated / Math.max(userStats.wordsGenerated + userStats.userWords, 1)) * 220, 220)} 220`}
                   strokeLinecap="round"
                   className="drop-shadow-[0_0_8px_rgba(16,185,129,0.5)]"
                 />
               </svg>
               <div className="absolute text-center">
-                <div className="text-lg font-bold text-emerald-400">{stats.successRate.toFixed(1)}%</div>
-                <div className="text-[8px] text-gray-500 uppercase">Rate</div>
+                <div className="text-lg font-bold text-emerald-400">{userStats.wordsGenerated > 999 ? `${(userStats.wordsGenerated / 1000).toFixed(1)}K` : userStats.wordsGenerated}</div>
+                <div className="text-[8px] text-gray-500 uppercase">Words</div>
               </div>
             </div>
             <div className="text-center text-[10px] text-gray-400 font-mono mt-2">
-              {stats.requestsToday} requests today
+              ~{userStats.avgResponseWords} avg/reply
             </div>
           </div>
 
-          {/* Latency Gauge */}
-          <div className="bg-black/40 border border-gray-800/50 rounded-xl p-4 hover:border-yellow-500/30 transition-all">
+          {/* Avg Latency */}
+          <div className="bg-[#111111] border border-gray-800/50 rounded-xl p-4 hover:border-yellow-500/30 transition-all">
             <div className="flex items-center justify-between mb-3">
               <span className="text-[10px] text-gray-500 font-mono uppercase tracking-widest">Avg Latency</span>
               <Clock size={14} className="text-yellow-500" />
@@ -302,7 +307,7 @@ const NavigationDrawer: React.FC<NavigationDrawerProps> = ({ isOpen, onClose, on
             <div className="relative h-24 flex items-center justify-center">
               <svg className="w-20 h-20 transform -rotate-90">
                 <circle cx="40" cy="40" r="35" fill="none" stroke="#1f2937" strokeWidth="6" />
-                <circle 
+                <circle
                   cx="40" cy="40" r="35" fill="none" stroke="#eab308" strokeWidth="6"
                   strokeDasharray={`${Math.min((stats.avgLatency / 500) * 220, 220)} 220`}
                   strokeLinecap="round"
@@ -310,7 +315,7 @@ const NavigationDrawer: React.FC<NavigationDrawerProps> = ({ isOpen, onClose, on
                 />
               </svg>
               <div className="absolute text-center">
-                <div className="text-lg font-bold text-yellow-400">{stats.avgLatency}</div>
+                <div className="text-lg font-bold text-yellow-400">{stats.avgLatency || '...'}</div>
                 <div className="text-[8px] text-gray-500 uppercase">MS</div>
               </div>
             </div>
@@ -319,52 +324,48 @@ const NavigationDrawer: React.FC<NavigationDrawerProps> = ({ isOpen, onClose, on
             </div>
           </div>
 
-          {/* Uptime Gauge */}
-          <div className="bg-black/40 border border-gray-800/50 rounded-xl p-4 hover:border-purple-500/30 transition-all">
+          {/* Session Time */}
+          <div className="bg-[#111111] border border-gray-800/50 rounded-xl p-4 hover:border-emerald-500/30 transition-all">
             <div className="flex items-center justify-between mb-3">
-              <span className="text-[10px] text-gray-500 font-mono uppercase tracking-widest">Uptime</span>
-              <Server size={14} className="text-purple-500" />
+              <span className="text-[10px] text-gray-500 font-mono uppercase tracking-widest">Session Time</span>
+              <Timer size={14} className="text-emerald-500" />
             </div>
             <div className="relative h-24 flex items-center justify-center">
               <svg className="w-20 h-20 transform -rotate-90">
                 <circle cx="40" cy="40" r="35" fill="none" stroke="#1f2937" strokeWidth="6" />
-                <circle 
-                  cx="40" cy="40" r="35" fill="none" stroke="#a855f7" strokeWidth="6"
-                  strokeDasharray={`${(stats.uptime / 100) * 220} 220`}
+                <circle
+                  cx="40" cy="40" r="35" fill="none" stroke="#10b981" strokeWidth="6"
+                  strokeDasharray={`${Math.min((userStats.durationMinutes / 60) * 220, 220)} 220`}
                   strokeLinecap="round"
-                  className="drop-shadow-[0_0_8px_rgba(168,85,247,0.5)]"
+                  className="drop-shadow-[0_0_8px_rgba(16,185,129,0.5)]"
                 />
               </svg>
               <div className="absolute text-center">
-                <div className="text-lg font-bold text-purple-400">{stats.uptime}%</div>
-                <div className="text-[8px] text-gray-500 uppercase">UP</div>
+                <div className="text-lg font-bold text-emerald-400">{userStats.durationMinutes}m</div>
+                <div className="text-[8px] text-gray-500 uppercase">{userStats.durationSeconds}s</div>
               </div>
             </div>
             <div className="text-center text-[10px] text-gray-400 font-mono mt-2">
-              Last 30 days
+              {userStats.sessionCount} session{userStats.sessionCount !== 1 ? 's' : ''}
             </div>
           </div>
         </div>
 
         {/* Live Activity Chart */}
-        <div className="bg-black/40 border border-gray-800/50 rounded-xl p-4 mb-6">
+        <div className="bg-[#111111] border border-gray-800/50 rounded-xl p-4 mb-6">
           <div className="flex items-center justify-between mb-4">
-            <span className="text-xs text-gray-400 font-mono uppercase tracking-widest">Live Request Activity</span>
+            <span className="text-xs text-gray-400 font-mono uppercase tracking-widest">Message Activity (24h)</span>
             <div className="flex items-center gap-4">
               <div className="flex items-center gap-1">
                 <div className="w-2 h-2 rounded-full bg-emerald-500"></div>
-                <span className="text-[9px] text-gray-500">Success</span>
-              </div>
-              <div className="flex items-center gap-1">
-                <div className="w-2 h-2 rounded-full bg-red-500"></div>
-                <span className="text-[9px] text-gray-500">Failed</span>
+                <span className="text-[9px] text-gray-500">Messages</span>
               </div>
             </div>
           </div>
           <div className="h-32 flex items-end gap-1">
             {chartBars.map((bar, i) => (
-              <div 
-                key={i} 
+              <div
+                key={i}
                 className={`flex-1 rounded-t transition-all ${bar.isFailed ? 'bg-red-500/60' : 'bg-emerald-500/40 hover:bg-emerald-500/60'}`}
                 style={{ height: `${bar.height}%` }}
               ></div>
@@ -377,29 +378,31 @@ const NavigationDrawer: React.FC<NavigationDrawerProps> = ({ isOpen, onClose, on
           </div>
         </div>
 
-        {/* Stats Cards Row */}
+        {/* Per-User Stats Cards */}
         <div className="grid grid-cols-3 gap-4">
-          <div className="bg-black/40 border border-gray-800/50 rounded-xl p-4 text-center hover:border-cyan-500/30 transition-all">
-            <div className="text-2xl font-bold text-cyan-400">{stats.activeConnections}</div>
-            <div className="text-[9px] text-gray-500 font-mono uppercase tracking-wider mt-1">Active Connections</div>
+          <div className="bg-[#111111] border border-gray-800/50 rounded-xl p-4 text-center hover:border-cyan-500/30 transition-all">
+            <div className="text-2xl font-bold text-cyan-400">~{userStats.estimatedTokens > 999 ? `${(userStats.estimatedTokens / 1000).toFixed(1)}K` : userStats.estimatedTokens}</div>
+            <div className="text-[9px] text-gray-500 font-mono uppercase tracking-wider mt-1">Est. Tokens Used</div>
           </div>
-          <div className="bg-black/40 border border-gray-800/50 rounded-xl p-4 text-center hover:border-emerald-500/30 transition-all">
-            <div className="text-2xl font-bold text-emerald-400">${stats.costToday.toFixed(2)}</div>
-            <div className="text-[9px] text-gray-500 font-mono uppercase tracking-wider mt-1">Cost Today</div>
+          <div className="bg-[#111111] border border-gray-800/50 rounded-xl p-4 text-center hover:border-emerald-500/30 transition-all">
+            <div className="text-2xl font-bold text-emerald-400">{userStats.totalMessages}</div>
+            <div className="text-[9px] text-gray-500 font-mono uppercase tracking-wider mt-1">Total Exchanges</div>
           </div>
-          <div className="bg-black/40 border border-gray-800/50 rounded-xl p-4 text-center hover:border-purple-500/30 transition-all">
-            <div className="text-2xl font-bold text-purple-400">7</div>
-            <div className="text-[9px] text-gray-500 font-mono uppercase tracking-wider mt-1">Providers Online</div>
+          <div className="bg-[#111111] border border-gray-800/50 rounded-xl p-4 text-center hover:border-yellow-500/30 transition-all">
+            <div className="text-2xl font-bold text-yellow-400">{stats.uptime}%</div>
+            <div className="text-[9px] text-gray-500 font-mono uppercase tracking-wider mt-1">Platform Uptime</div>
           </div>
         </div>
+
+
       </div>
-      
+
       {/* Footer */}
       <div className="px-6 py-4 bg-[#080808]/50 flex justify-between items-center border-t border-gray-800/50">
         <div className="flex items-center gap-3">
           <Activity size={14} className="text-emerald-600 animate-pulse" />
           <span className="text-[10px] text-emerald-500/70 font-mono uppercase tracking-widest">
-            NEURAL_SYNC: {selectedModel.toUpperCase().replace(/ /g, '_')}
+            MY_MICKEY_AI: {displayId}
           </span>
         </div>
         <div className="flex items-center gap-4">
@@ -411,16 +414,9 @@ const NavigationDrawer: React.FC<NavigationDrawerProps> = ({ isOpen, onClose, on
           <Zap size={14} className="text-emerald-900/50" />
         </div>
       </div>
-
-      <style>{`
-        @keyframes stagger-in {
-          from { opacity: 0; transform: translateY(10px) scale(0.95); }
-          to { opacity: 1; transform: translateY(0) scale(1); }
-        }
-        .stagger-node { animation: stagger-in 0.3s ease-out forwards; }
-      `}</style>
     </div>
   );
 };
 
 export default NavigationDrawer;
+

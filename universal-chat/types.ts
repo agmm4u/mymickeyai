@@ -1,13 +1,23 @@
 
 export type Sender = 'YOU' | 'AGENT' | 'SYSTEM';
 
+export interface FileAttachment {
+  name: string;
+  type: 'pdf' | 'doc' | 'docx' | 'csv' | 'tsv' | 'code' | 'text' | 'image' | 'video' | 'spreadsheet' | 'unknown';
+  sizeKB: number;
+  meta?: string; // e.g. "5,000 rows, 60 columns" or "12 pages"
+}
+
 export interface Message {
   id: string;
   sender: Sender;
   text: string;
   timestamp: string;
   isImage?: boolean;
+  isStreaming?: boolean;
   groundingUrls?: string[];
+  imagePreview?: string; // Base64 image for display only (not sent to API)
+  fileAttachment?: FileAttachment; // Uploaded file metadata for display
 }
 
 export interface ChatSession {
@@ -18,18 +28,19 @@ export interface ChatSession {
   settings: SettingsState;
 }
 
-export type NeuralTool = 
-  | 'none' 
-  | 'image_gen' 
-  | 'thinking' 
-  | 'deep_research' 
-  | 'shopping' 
-  | 'study' 
-  | 'web_search' 
-  | 'canvas' 
+export type NeuralTool =
+  | 'none'
+  | 'image_gen'
+  | 'video_generate'
+  | 'thinking'
+  | 'deep_research'
+  | 'shopping'
+  | 'study'
+  | 'web_search'
+  | 'canvas'
+  | 'canvas_app'
   | 'quizzes'
-  | 'browser'
-  | 'canvas_app';
+  | 'browser';
 
 export type WorkspaceMode = 'CHAT' | 'PORTAL' | 'CANVAS';
 
@@ -43,6 +54,7 @@ export interface CanvasState {
 export interface SettingsState {
   customPrompt: string;
   agentName: string;
+  agentId: string;
   temperature: number;
   maxTokens: number;
   provider: string;

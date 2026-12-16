@@ -48,7 +48,6 @@ import {
 import ReactMarkdown from 'react-markdown';
 import { Prism as SyntaxHighlighter } from 'react-syntax-highlighter';
 import { oneDark } from 'react-syntax-highlighter/dist/cjs/styles/prism';
-import { readApiJson } from '@/lib/api-json';
 
 // Helper function to extract text content from React children
 // This fixes the [object Object] issue when copying code blocks
@@ -687,7 +686,7 @@ export default function ShadcnAgentChat({
         }),
       });
 
-      const data = await readApiJson<{ error?: string; message?: string; response?: string }>(response);
+      const data = await response.json() as { error?: string; message?: string };
 
       if (!response.ok) throw new Error(data.error || 'Failed to send message');
 
@@ -698,7 +697,7 @@ export default function ShadcnAgentChat({
                 ...s,
                 messages: s.messages.map((m) =>
                   m.id === assistantMsgId
-                    ? { ...m, content: data.message || data.response || '', isStreaming: false }
+                    ? { ...m, content: data.message || '', isStreaming: false }
                     : m
                 ),
               }

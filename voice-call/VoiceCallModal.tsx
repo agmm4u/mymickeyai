@@ -132,7 +132,7 @@ export const VoiceCallModal: React.FC<VoiceCallModalProps> = ({
   const [transcript, setTranscript] = useState<TranscriptMessage[]>([]);
   const [showTranscript, setShowTranscript] = useState(false);
   const transcriptRef = useRef<HTMLDivElement>(null);
-  const timerRef = useRef<NodeJS.Timeout | null>(null);
+  const timerRef = useRef<NodeJS.Timeout | undefined>(undefined);
 
   // Start call when modal opens
   useEffect(() => {

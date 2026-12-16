@@ -239,7 +239,9 @@ export async function chat(
     max_tokens: options.maxTokens ?? 2048,
     stream: options.stream ?? false,
   };
-  const model = options.model || await configuredModel(env, "chat", "workers-ai");
+  const model = requested === "workers-ai" && options.model
+    ? options.model
+    : await configuredModel(env, "chat", "workers-ai");
   const output = await aiRun(env, model, input);
   if (options.stream) {
     const stream = output as ReadableStream<{ response?: string }>;

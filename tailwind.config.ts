@@ -9,6 +9,8 @@ const config: Config = {
     './lib/**/*.{js,ts,jsx,tsx,mdx}',
     './ui/**/*.{js,ts,jsx,tsx,mdx}',
     './universal-chat/**/*.{js,ts,jsx,tsx,mdx}',
+    '!./universal-chat/node_modules/**',
+    '!./universal-chat/dist/**',
     './voice-call/**/*.{js,ts,jsx,tsx,mdx}',
   ],
   theme: {
