@@ -45,27 +45,27 @@ const Header: React.FC<HeaderProps> = ({
           aria-pressed={leftOpen}
           title="Toggle chat history"
         >
-          <Columns size={16} strokeWidth={1.8} />
+          <Columns size={15} strokeWidth={1.65} />
         </button>
 
         <button
           onClick={onToggleNav}
-          className={`header-control header-control--green ${navOpen ? 'is-active' : ''}`}
+          className={`header-control header-control--purple ${navOpen ? 'is-active' : ''}`}
           aria-label="Open navigation"
           aria-pressed={navOpen}
           title="Navigation"
         >
-          <Menu size={17} strokeWidth={1.8} />
+          <Menu size={15} strokeWidth={1.65} />
         </button>
 
         <button
           onClick={onToggleMap}
-          className={`header-control header-control--cyan ${mapOpen ? 'is-active' : ''}`}
+          className={`header-control header-control--blue ${mapOpen ? 'is-active' : ''}`}
           aria-label="Open map panel"
           aria-pressed={mapOpen}
           title="Open map panel"
         >
-          <Map size={16} strokeWidth={1.8} />
+          <Map size={15} strokeWidth={1.65} />
         </button>
 
         <button
@@ -74,7 +74,7 @@ const Header: React.FC<HeaderProps> = ({
           aria-label="Clear conversation"
           title="Clear conversation"
         >
-          <Trash2 size={15} strokeWidth={1.8} />
+          <Trash2 size={15} strokeWidth={1.65} />
         </button>
 
         <button
@@ -83,38 +83,38 @@ const Header: React.FC<HeaderProps> = ({
           aria-label="Open My Mickey AI"
           title="Open My Mickey AI"
         >
-          <ExternalLink size={15} strokeWidth={1.8} />
+          <ExternalLink size={15} strokeWidth={1.65} />
         </button>
       </div>
 
       <div className="flex items-center gap-1 flex-shrink-0">
         <button
           onClick={onToggleHelp}
-          className={`header-control header-control--purple ${helpOpen ? 'is-active' : ''}`}
+          className={`header-control header-control--pink ${helpOpen ? 'is-active' : ''}`}
           aria-label="Help and support"
           aria-pressed={helpOpen}
           title="Help & Support"
         >
-          <HelpCircle size={16} strokeWidth={1.8} />
+          <HelpCircle size={15} strokeWidth={1.65} />
         </button>
 
         <button
           onClick={onLock}
-          className="header-control header-control--cyan"
+          className="header-control header-control--amber"
           aria-label="Lock screen"
           title="Lock Screen"
         >
-          <Lock size={15} strokeWidth={1.8} />
+          <Lock size={15} strokeWidth={1.65} />
         </button>
 
         <button
           onClick={onToggleRight}
-          className={`header-control header-control--cyan ${rightOpen ? 'is-active' : ''}`}
+          className={`header-control header-control--teal ${rightOpen ? 'is-active' : ''}`}
           aria-label="Toggle settings"
           aria-pressed={rightOpen}
           title="Toggle Settings"
         >
-          <ChevronRight size={16} strokeWidth={1.8} className={rightOpen ? 'rotate-180' : ''} />
+          <ChevronRight size={15} strokeWidth={1.65} className={rightOpen ? 'rotate-180' : ''} />
         </button>
       </div>
     </header>

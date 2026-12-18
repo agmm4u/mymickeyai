@@ -11,10 +11,47 @@ let sessionSigningKeyPromise: Promise<CryptoKey> | undefined;
 
 export { BudgetControlDO, SessionBrainDO };
 
+interface VisitorCfMetadata {
+  asn?: number;
+  asOrganization?: string;
+  city?: string;
+  country?: string;
+  httpProtocol?: string;
+  region?: string;
+  regionCode?: string;
+  timezone?: string;
+}
+
 function json(data: unknown, status = 200, headers?: HeadersInit): Response {
   const resultHeaders = new Headers(headers);
   resultHeaders.set("Content-Type", "application/json; charset=utf-8");
   return new Response(JSON.stringify(data), { status, headers: resultHeaders });
+}
+
+function visitorIntelligence(request: Request): Response {
+  const cloudflareRequest = request as Request & { cf?: VisitorCfMetadata };
+  const metadata = cloudflareRequest.cf;
+  const ip = request.headers.get("CF-Connecting-IP");
+  const countryCode = metadata?.country ?? request.headers.get("CF-IPCountry");
+  const headers = {
+    "Cache-Control": "private, no-store, max-age=0",
+    "Referrer-Policy": "no-referrer",
+    "X-Content-Type-Options": "nosniff",
+  };
+
+  return json({
+    ip,
+    ipVersion: ip ? (ip.includes(":") ? "IPv6" : "IPv4") : null,
+    countryCode: countryCode && /^[A-Z]{2}$/.test(countryCode) ? countryCode : null,
+    region: metadata?.region ?? null,
+    regionCode: metadata?.regionCode ?? null,
+    city: metadata?.city ?? null,
+    timezone: metadata?.timezone ?? null,
+    asn: metadata?.asn ?? null,
+    isp: metadata?.asOrganization ?? null,
+    httpProtocol: metadata?.httpProtocol ?? null,
+    secure: new URL(request.url).protocol === "https:",
+  }, 200, headers);
 }
 
 function safeError(error: unknown): Response {
@@ -714,6 +751,9 @@ async function route(request: Request, env: Env): Promise<Response> {
     return new Response(null, { status: 204 });
   }
   const pathname = new URL(request.url).pathname;
+  if (pathname === "/api/visitor-intelligence" && request.method === "GET") {
+    return visitorIntelligence(request);
+  }
   if (!pathname.startsWith("/api/")) return json({ error: "Not found." }, 404);
   const { identity, isNew } = await identityFor(request, env);
   await touchSession(env, identity);
