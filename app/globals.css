@@ -4,6 +4,8 @@
 @import 'yet-another-react-lightbox/plugins/thumbnails.css';
 @import 'react-pdf/dist/Page/TextLayer.css';
 @import 'react-pdf/dist/Page/AnnotationLayer.css';
+@import '@fontsource/orbitron/400.css';
+@import '@fontsource/orbitron/700.css';
 
 @tailwind base;
 @tailwind components;
@@ -1244,6 +1246,258 @@ select {
   .visitor-terminal-heading-state,
   .visitor-terminal-cursor,
   .visitor-terminal-heading > span:nth-child(2) {
+    animation: none;
+  }
+}
+
+.cyber-welcome-content.visitor-intel-content {
+  justify-content: center;
+  gap: clamp(0.35rem, 1.1vh, 0.9rem);
+  overflow: hidden;
+  padding-top: clamp(0.35rem, 1.6vh, 1.2rem);
+  padding-bottom: clamp(0.35rem, 1.6vh, 1.2rem);
+}
+
+.visitor-intel-grid,
+.visitor-intel-scan::before {
+  display: none;
+}
+
+.visitor-ascii-logo {
+  margin: 0;
+}
+
+.visitor-ascii-art {
+  font-size: clamp(2.2px, 0.68vw, 9px);
+  letter-spacing: 0;
+  line-height: 1.05;
+}
+
+.visitor-intel-brand {
+  flex: 0 0 auto;
+}
+
+.visitor-intel-brand h1 {
+  margin: 0;
+  font-family: 'Orbitron', ui-monospace, monospace;
+  font-size: clamp(1.05rem, 3.8vh, 2rem);
+  font-weight: 700;
+  letter-spacing: 0.035em;
+  line-height: 1.15;
+}
+
+.visitor-intel-brand-rule {
+  width: min(10rem, 36vw);
+  margin-top: clamp(0.25rem, 0.8vh, 0.65rem);
+}
+
+.visitor-activate-button {
+  flex: 0 0 auto;
+  margin: 0;
+  padding: 0.15rem 0.5rem;
+  font-family: 'Orbitron', ui-monospace, monospace;
+  font-size: clamp(0.58rem, 1.3vh, 0.75rem);
+  letter-spacing: 0.22em;
+}
+
+.visitor-activate-arrow {
+  width: 13px;
+  height: 13px;
+}
+
+.visitor-terminal {
+  display: flex;
+  width: 100%;
+  max-width: 60rem;
+  min-height: 0;
+  flex: 1 1 auto;
+  flex-direction: column;
+  justify-content: center;
+  font-family: 'Orbitron', ui-monospace, monospace;
+  font-feature-settings: 'tnum';
+}
+
+.visitor-terminal-heading {
+  flex: 0 0 auto;
+  gap: 0.5rem;
+  padding: 0 0 0.35rem;
+  font-size: clamp(7px, 0.72vw, 9px);
+  letter-spacing: 0.12em;
+}
+
+.visitor-terminal-heading-state {
+  animation: none;
+}
+
+.visitor-terminal-indicator,
+.visitor-terminal-status-dot {
+  width: 5px;
+  height: 5px;
+}
+
+.visitor-intel-sections {
+  display: grid;
+  min-height: 0;
+  flex: 1 1 auto;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  grid-template-rows: repeat(3, minmax(0, 1fr));
+  align-items: stretch;
+  gap: clamp(0.2rem, 0.65vh, 0.55rem) clamp(0.55rem, 2vw, 1.6rem);
+  padding: clamp(0.2rem, 0.7vh, 0.55rem) 0;
+}
+
+.visitor-intel-section {
+  display: flex;
+  min-width: 0;
+  flex-direction: column;
+  justify-content: center;
+  gap: clamp(0.1rem, 0.35vh, 0.3rem);
+  overflow: hidden;
+}
+
+.visitor-section-heading {
+  display: flex;
+  min-width: 0;
+  align-items: center;
+  gap: 0.32rem;
+  overflow: hidden;
+  color: rgba(103, 232, 249, 0.67);
+  font-size: clamp(6.5px, 0.66vw, 8.5px);
+  letter-spacing: 0.11em;
+  line-height: 1.35;
+  overflow-wrap: anywhere;
+}
+
+.visitor-section-heading svg {
+  width: 11px;
+  height: 11px;
+  flex: 0 0 auto;
+  opacity: 0.78;
+}
+
+.visitor-section-value {
+  min-width: 0;
+  color: rgba(226, 232, 240, 0.86);
+  font-size: clamp(7px, 0.82vw, 10.5px);
+  font-weight: 500;
+  letter-spacing: 0.035em;
+  line-height: 1.4;
+  overflow-wrap: anywhere;
+}
+
+.visitor-section-detail {
+  min-width: 0;
+  color: rgba(148, 163, 184, 0.68);
+  font-family: 'Orbitron', ui-monospace, monospace;
+  font-size: clamp(6px, 0.65vw, 8px);
+  letter-spacing: 0.018em;
+  line-height: 1.35;
+  overflow-wrap: anywhere;
+}
+
+.visitor-section-flag {
+  margin-right: 0.28em;
+  font-family: sans-serif;
+}
+
+.tone-cyan .visitor-section-heading,
+.tone-cyan .visitor-section-value { color: rgba(103, 232, 249, 0.85); }
+.tone-green .visitor-section-heading,
+.tone-green .visitor-section-value { color: rgba(74, 222, 128, 0.83); }
+.tone-amber .visitor-section-heading,
+.tone-amber .visitor-section-value { color: rgba(251, 191, 36, 0.85); }
+.tone-purple .visitor-section-heading,
+.tone-purple .visitor-section-value { color: rgba(192, 132, 252, 0.84); }
+.tone-pink .visitor-section-heading,
+.tone-pink .visitor-section-value { color: rgba(244, 114, 182, 0.84); }
+
+.visitor-led-char {
+  animation: visitor-led-chase 1.7s linear infinite;
+}
+
+.visitor-led-cursor {
+  display: inline-block;
+  flex: 0 0 auto;
+  color: #67e8f9;
+  animation: visitor-cursor-blink 680ms steps(2, start) infinite;
+}
+
+.visitor-terminal-status {
+  min-height: 1rem;
+  flex: 0 0 auto;
+  flex-wrap: wrap;
+  gap: 0.25rem 1rem;
+  padding-top: 0.3rem;
+  font-size: clamp(6px, 0.62vw, 8px);
+  letter-spacing: 0.07em;
+}
+
+.visitor-terminal-status > span {
+  min-width: 0;
+}
+
+.visitor-terminal-status > span:nth-child(2) {
+  margin-left: auto;
+}
+
+.visitor-terminal-privacy {
+  color: rgba(52, 211, 153, 0.72);
+}
+
+@keyframes visitor-led-chase {
+  0%, 64%, 100% {
+    opacity: 0.82;
+    text-shadow: 0 0 1px currentColor;
+  }
+  72% {
+    color: #f8fafc;
+    opacity: 1;
+    -webkit-text-stroke: 0.2px currentColor;
+    text-shadow: 0 0 4px currentColor, 0 0 10px currentColor;
+  }
+  80% {
+    color: inherit;
+    opacity: 0.9;
+    -webkit-text-stroke: 0 transparent;
+    text-shadow: 0 0 2px currentColor;
+  }
+}
+
+@media (max-width: 430px) {
+  .visitor-intel-content { padding-right: 0.65rem; padding-left: 0.65rem; }
+  .visitor-ascii-art { font-size: clamp(2px, 0.68vw, 3px); }
+  .visitor-intel-sections { gap: 0.2rem 0.48rem; }
+  .visitor-section-heading { gap: 0.2rem; font-size: 6px; letter-spacing: 0.055em; }
+  .visitor-section-heading svg { width: 9px; height: 9px; }
+  .visitor-section-value { font-size: 6.7px; letter-spacing: 0; }
+  .visitor-section-detail { font-size: 5.7px; letter-spacing: 0; }
+  .visitor-terminal-status { font-size: 5.5px; }
+}
+
+@media (max-height: 700px) {
+  .cyber-welcome-content.visitor-intel-content { gap: 0.25rem; }
+  .visitor-intel-sections { padding-top: 0.1rem; padding-bottom: 0.1rem; }
+  .visitor-section-heading { line-height: 1.2; }
+  .visitor-section-value,
+  .visitor-section-detail { line-height: 1.2; }
+}
+
+@media (max-height: 500px) {
+  .visitor-ascii-art { font-size: 2.2px; }
+  .visitor-intel-brand h1 { font-size: 0.9rem; }
+  .visitor-intel-brand-rule { display: none; }
+  .visitor-activate-button { font-size: 0.52rem; }
+  .visitor-terminal-heading { font-size: 6px; }
+  .visitor-section-heading { font-size: 5.5px; }
+  .visitor-section-value { font-size: 6px; }
+  .visitor-section-detail { font-size: 5px; }
+  .visitor-terminal-status { font-size: 5px; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .visitor-led-char,
+  .visitor-led-cursor,
+  .visitor-activate-arrow {
     animation: none;
   }
 }
