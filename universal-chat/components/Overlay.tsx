@@ -1,6 +1,6 @@
 import React, { useEffect, useState } from 'react';
 import {
-  ArrowDown,
+  ArrowUp,
   Clock3,
   Cpu,
   Globe2,
@@ -391,21 +391,12 @@ const Overlay: React.FC<OverlayProps> = ({ active, onActivate }) => {
 
         <header className="visitor-intel-brand text-center">
           <h1 aria-label="My Mickey AI">
-            <span className="text-green-400 glow-green">My Mickey</span>
-            <span className="text-cyan-400 glow-cyan ml-2 sm:ml-3">AI</span>
+            <span className="visitor-brand-word visitor-brand-my">My</span>
+            <span className="visitor-brand-word visitor-brand-mickey">Mickey</span>
+            <span className="visitor-brand-word visitor-brand-ai">AI</span>
           </h1>
           <div className="visitor-intel-brand-rule" aria-hidden="true" />
         </header>
-
-        <button
-          type="button"
-          onClick={onActivate}
-          className="visitor-activate-button flex flex-col items-center gap-1"
-          aria-label="Meet Mickey and open the workspace"
-        >
-          <span>MEET MICKEY</span>
-          <ArrowDown className="visitor-activate-arrow" size={15} strokeWidth={1.7} aria-hidden="true" />
-        </button>
 
         <section className="visitor-terminal w-full" aria-label="Live visitor intelligence">
           <div className="visitor-terminal-heading">
@@ -455,6 +446,20 @@ const Overlay: React.FC<OverlayProps> = ({ active, onActivate }) => {
             {sequenceComplete && <span className="visitor-terminal-privacy">EPHEMERAL / NO PROFILE STORED</span>}
           </div>
         </section>
+
+        <div className="visitor-launch-slot">
+          <button
+            type="button"
+            onClick={onActivate}
+            className={`visitor-launch-button${active && sequenceComplete ? ' is-visible' : ''}`}
+            aria-label="Meet Mickey AI and open the workspace"
+            aria-hidden={!active || !sequenceComplete}
+            tabIndex={active && sequenceComplete ? 0 : -1}
+          >
+            <ArrowUp className="visitor-launch-arrow" size={19} strokeWidth={1.8} aria-hidden="true" />
+            <span>MEET MICKEY AI</span>
+          </button>
+        </div>
       </div>
     </div>
   );
