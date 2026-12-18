@@ -1463,10 +1463,21 @@ select {
   }
 }
 
+@media (max-width: 760px) {
+  .visitor-intel-sections {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    grid-template-rows: repeat(5, minmax(0, 1fr));
+  }
+}
+
 @media (max-width: 430px) {
   .visitor-intel-content { padding-right: 0.65rem; padding-left: 0.65rem; }
   .visitor-ascii-art { font-size: clamp(2px, 0.68vw, 3px); }
-  .visitor-intel-sections { gap: 0.2rem 0.48rem; }
+  .visitor-intel-sections {
+    grid-template-columns: minmax(0, 1fr);
+    grid-template-rows: repeat(9, minmax(0, 1fr));
+    gap: 0.2rem 0.48rem;
+  }
   .visitor-section-heading { gap: 0.2rem; font-size: 6px; letter-spacing: 0.055em; }
   .visitor-section-heading svg { width: 9px; height: 9px; }
   .visitor-section-value { font-size: 6.7px; letter-spacing: 0; }
