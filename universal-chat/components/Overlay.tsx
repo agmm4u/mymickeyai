@@ -247,13 +247,13 @@ const Overlay: React.FC<OverlayProps> = ({ active, onActivate }) => {
 | |(_)| |  \\   /    | |(_)| |   | |   | |      |   _ (  |  __)     \\   /    |  ___  |   | |
 | |   | |   ) (     | |   | |   | |   | |      |  ( \\ \\ | (         ) (     | (   ) |   | |
 | )   ( |   | |     | )   ( |___) (___| (____/\\|  /  \\ \\| (____/\\   | |     | )   ( |___) (___
-|/     \\|   \\_/     |/     \\|\\_______/(_______/|_/    \\/(_______/   \\_/     |/     \\|\\_______/
+|/    \\|   \\_/     |/     \\|\\_______/(_______/|_/    \\/(_______/   \\_/     |/     \\|\\_______/
 `}
           </pre>
         </div>
 
         <header className="visitor-intel-brand text-center">
-          <h1 className="text-4xl font-bold tracking-tight sm:text-5xl md:text-6xl">
+          <h1 aria-label="My Mickey AI" className="text-4xl font-bold tracking-tight sm:text-5xl md:text-6xl">
             <span className="text-green-400 glow-green">My Mickey</span>
             <span className="text-cyan-400 glow-cyan ml-2 sm:ml-3">AI</span>
           </h1>
