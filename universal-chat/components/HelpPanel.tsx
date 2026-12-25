@@ -1,8 +1,21 @@
 import React, { useState, useRef } from 'react';
-import { 
-  HelpCircle, Bug, Smartphone, Headphones, Wrench, 
-  FlaskConical, Gift, X, Send, Image, Loader2, Check,
-  ExternalLink, ChevronLeft
+import {
+  HelpCircle,
+  Bug,
+  Smartphone,
+  Headphones,
+  Wrench,
+  FlaskConical,
+  Gift,
+  X,
+  Send,
+  Image,
+  Loader2,
+  Check,
+  ExternalLink,
+  ChevronLeft,
+  Activity,
+  Zap,
 } from 'lucide-react';
 
 interface HelpPanelProps {
@@ -101,7 +114,7 @@ const HelpPanel: React.FC<HelpPanelProps> = ({ isOpen, onClose, userEmail, userI
       formData.append('userAgent', navigator.userAgent);
       formData.append('url', window.location.href);
       formData.append('timestamp', new Date().toISOString());
-      
+
       bugImages.forEach((image, index) => {
         formData.append(`image_${index}`, image);
       });
@@ -118,7 +131,7 @@ const HelpPanel: React.FC<HelpPanelProps> = ({ isOpen, onClose, userEmail, userI
       setSubmitSuccess(true);
       setBugDescription('');
       setBugImages([]);
-      
+
       setTimeout(() => {
         setSubmitSuccess(false);
         setShowBugReport(false);
@@ -131,76 +144,178 @@ const HelpPanel: React.FC<HelpPanelProps> = ({ isOpen, onClose, userEmail, userI
   };
 
   const getColorClasses = (color: string) => {
-    const colors: Record<string, { bg: string; border: string; text: string; hover: string }> = {
-      red: { bg: 'bg-red-500/10', border: 'border-red-500/30', text: 'text-red-400', hover: 'hover:border-red-500/50 hover:bg-red-500/15' },
-      cyan: { bg: 'bg-cyan-500/10', border: 'border-cyan-500/30', text: 'text-cyan-400', hover: 'hover:border-cyan-500/50 hover:bg-cyan-500/15' },
-      green: { bg: 'bg-green-500/10', border: 'border-green-500/30', text: 'text-green-400', hover: 'hover:border-green-500/50 hover:bg-green-500/15' },
-      purple: { bg: 'bg-purple-500/10', border: 'border-purple-500/30', text: 'text-purple-400', hover: 'hover:border-purple-500/50 hover:bg-purple-500/15' },
-      amber: { bg: 'bg-amber-500/10', border: 'border-amber-500/30', text: 'text-amber-400', hover: 'hover:border-amber-500/50 hover:bg-amber-500/15' },
-      pink: { bg: 'bg-pink-500/10', border: 'border-pink-500/30', text: 'text-pink-400', hover: 'hover:border-pink-500/50 hover:bg-pink-500/15' }
+    const colors: Record<
+      string,
+      { bg: string; border: string; text: string; hover: string; corner: string; glow: string }
+    > = {
+      red: {
+        bg: 'bg-red-500/10 border-red-400/35',
+        border: 'border-red-500/35',
+        text: 'text-red-300',
+        corner: 'border-red-400',
+        glow: 'shadow-[inset_0_0_20px_rgba(239,68,68,0.06)]',
+        hover: 'hover:border-red-400/75 hover:bg-red-500/10 hover:shadow-[0_0_18px_rgba(239,68,68,0.18)]',
+      },
+      cyan: {
+        bg: 'bg-cyan-500/10 border-cyan-400/35',
+        border: 'border-cyan-500/35',
+        text: 'text-cyan-300',
+        corner: 'border-cyan-400',
+        glow: 'shadow-[inset_0_0_20px_rgba(0,240,255,0.06)]',
+        hover: 'hover:border-cyan-400/75 hover:bg-cyan-500/10 hover:shadow-[0_0_18px_rgba(0,240,255,0.18)]',
+      },
+      green: {
+        bg: 'bg-emerald-500/10 border-emerald-400/35',
+        border: 'border-emerald-500/35',
+        text: 'text-emerald-300',
+        corner: 'border-emerald-400',
+        glow: 'shadow-[inset_0_0_20px_rgba(0,255,136,0.06)]',
+        hover: 'hover:border-emerald-400/75 hover:bg-emerald-500/10 hover:shadow-[0_0_18px_rgba(0,255,136,0.18)]',
+      },
+      purple: {
+        bg: 'bg-violet-500/10 border-violet-400/35',
+        border: 'border-violet-500/35',
+        text: 'text-violet-300',
+        corner: 'border-violet-400',
+        glow: 'shadow-[inset_0_0_20px_rgba(168,85,247,0.07)]',
+        hover: 'hover:border-violet-400/75 hover:bg-violet-500/10 hover:shadow-[0_0_18px_rgba(168,85,247,0.2)]',
+      },
+      amber: {
+        bg: 'bg-amber-500/10 border-amber-400/35',
+        border: 'border-amber-500/35',
+        text: 'text-amber-300',
+        corner: 'border-amber-400',
+        glow: 'shadow-[inset_0_0_20px_rgba(255,170,0,0.06)]',
+        hover: 'hover:border-amber-400/75 hover:bg-amber-500/10 hover:shadow-[0_0_18px_rgba(255,170,0,0.18)]',
+      },
+      pink: {
+        bg: 'bg-fuchsia-500/10 border-fuchsia-400/35',
+        border: 'border-fuchsia-500/35',
+        text: 'text-fuchsia-300',
+        corner: 'border-fuchsia-400',
+        glow: 'shadow-[inset_0_0_20px_rgba(232,121,249,0.07)]',
+        hover: 'hover:border-fuchsia-400/75 hover:bg-fuchsia-500/10 hover:shadow-[0_0_18px_rgba(232,121,249,0.2)]',
+      },
     };
     return colors[color] || colors.cyan;
   };
 
   return (
-    <aside className={`workspace-panel workspace-panel--right absolute top-0 right-0 h-full w-[85%] sm:w-72 md:w-80 bg-[#0a0a0a]/98 backdrop-blur-xl border-l border-gray-800/50 transition-transform duration-500 ease-out z-[55] flex flex-col shadow-[-20px_0_60px_rgba(0,0,0,0.5)] ${isOpen ? 'translate-x-0' : 'translate-x-full'}`}>
-      {/* Header */}
-      <div className="flex items-center justify-between p-5 border-b border-gray-900">
-        <div className="flex items-center gap-3">
+    <aside
+      className={`workspace-panel workspace-panel--right absolute top-0 right-0 h-full w-[85%] sm:w-72 md:w-80 bg-[#03060a] backdrop-blur-xl border-l border-cyan-500/35 transition-transform duration-500 ease-out z-[55] flex flex-col font-mono text-gray-100 overflow-hidden shadow-[-20px_0_80px_rgba(0,240,255,0.14)] ${
+        isOpen ? 'translate-x-0' : 'translate-x-full'
+      }`}
+    >
+      {/* Inline Keyframes for Cyberpunk Scanline & Equalizer */}
+      <style>{`
+        @keyframes helpPanelScanline {
+          0% { transform: translateY(-100%); }
+          100% { transform: translateY(100vh); }
+        }
+        @keyframes helpPanelEq {
+          0%, 100% { transform: scaleY(0.3); opacity: 0.6; }
+          50% { transform: scaleY(1); opacity: 1; }
+        }
+      `}</style>
+
+      {/* Deep Grid & Scanline Overlay */}
+      <div
+        className="absolute inset-0 pointer-events-none opacity-25"
+        style={{
+          backgroundImage:
+            'linear-gradient(rgba(0,240,255,0.06) 1px, transparent 1px), linear-gradient(90deg, rgba(0,240,255,0.06) 1px, transparent 1px)',
+          backgroundSize: '36px 36px',
+        }}
+        aria-hidden="true"
+      />
+      <div
+        className="absolute inset-0 pointer-events-none opacity-[0.06]"
+        style={{
+          backgroundImage:
+            'repeating-linear-gradient(0deg, #00f0ff 0px, #00f0ff 1px, transparent 1px, transparent 4px)',
+        }}
+        aria-hidden="true"
+      />
+      <div
+        className="absolute left-0 right-0 h-20 pointer-events-none opacity-[0.07] bg-gradient-to-b from-transparent via-cyan-400 to-transparent"
+        style={{ animation: 'helpPanelScanline 8s linear infinite' }}
+        aria-hidden="true"
+      />
+
+      {/* TOP HEADER BAR */}
+      <div className="relative z-10 flex items-center justify-between px-4 py-3.5 border-b border-cyan-500/25 bg-[#050b12]/90 backdrop-blur-md">
+        <div className="flex items-center gap-3 min-w-0">
           {showBugReport ? (
-            <button 
+            <button
               onClick={() => setShowBugReport(false)}
-              className="p-1 hover:bg-gray-800 rounded-lg transition-colors"
+              className="p-1.5 rounded-lg bg-black/40 border border-cyan-500/25 hover:border-cyan-400/60 text-cyan-300/80 hover:text-cyan-200 transition-all"
+              aria-label="Back to Help Center"
             >
-              <ChevronLeft size={18} className="text-gray-400" />
+              <ChevronLeft size={16} />
             </button>
           ) : (
-            <HelpCircle size={18} className="text-purple-500" />
+            <div className="relative p-2 rounded-lg bg-violet-500/10 border border-violet-400/50 shadow-[0_0_16px_rgba(168,85,247,0.3)] flex-shrink-0">
+              <HelpCircle size={16} className="text-violet-300 animate-pulse" />
+              <span className="absolute -top-0.5 -left-0.5 w-1.5 h-1.5 border-t-2 border-l-2 border-cyan-300" />
+              <span className="absolute -bottom-0.5 -right-0.5 w-1.5 h-1.5 border-b-2 border-r-2 border-violet-300" />
+            </div>
           )}
-          <h2 className="text-purple-400 font-bold uppercase tracking-tighter text-sm font-mono">
-            {showBugReport ? 'REPORT_BUG' : 'HELP_CENTER'}
-          </h2>
+          <div className="min-w-0">
+            <h2 className="text-cyan-300 font-bold uppercase tracking-[0.2em] text-xs sm:text-sm drop-shadow-[0_0_8px_rgba(0,240,255,0.55)] truncate">
+              {showBugReport ? 'REPORT_BUG' : 'HELP_CENTER'}
+            </h2>
+            <p className="text-[8px] text-cyan-200/55 uppercase tracking-[0.22em] mt-0.5">
+              SUPPORT: <span className="text-emerald-400">ONLINE</span> // v2.4.9
+            </p>
+          </div>
         </div>
-        <button 
+        <button
           onClick={onClose}
-          className="p-1.5 hover:bg-gray-800 rounded-lg transition-colors"
+          aria-label="Close help panel"
+          className="p-1.5 rounded-full bg-black/50 border border-cyan-500/30 text-cyan-300/70 hover:text-red-400 hover:border-red-500/60 hover:shadow-[0_0_14px_rgba(239,68,68,0.45)] transition-all flex-shrink-0"
         >
-          <X size={16} className="text-gray-500 hover:text-gray-300" />
+          <X size={16} />
         </button>
       </div>
 
-      {/* Content */}
-      <div className="flex-grow overflow-y-auto custom-scrollbar p-4">
+      {/* CONTENT */}
+      <div className="relative z-10 flex-grow overflow-y-auto custom-scrollbar p-4">
         {showBugReport ? (
           /* Bug Report Form */
           <div className="space-y-4">
             {submitSuccess ? (
-              <div className="flex flex-col items-center justify-center py-12 space-y-3">
-                <div className="w-16 h-16 rounded-full bg-green-500/20 flex items-center justify-center">
-                  <Check size={32} className="text-green-400" />
+              <div className="relative flex flex-col items-center justify-center py-10 px-4 rounded-xl bg-[#070f18]/85 border border-emerald-500/40 shadow-[inset_0_0_24px_rgba(0,255,136,0.08)] space-y-3">
+                <span className="absolute top-0 left-0 w-2.5 h-2.5 border-t-2 border-l-2 border-emerald-400" />
+                <span className="absolute bottom-0 right-0 w-2.5 h-2.5 border-b-2 border-r-2 border-emerald-400" />
+                <div className="w-16 h-16 rounded-full bg-emerald-500/15 border border-emerald-400/50 shadow-[0_0_20px_rgba(0,255,136,0.35)] flex items-center justify-center">
+                  <Check size={32} className="text-emerald-300" />
                 </div>
-                <p className="text-green-400 font-medium">Bug Report Submitted!</p>
-                <p className="text-gray-500 text-xs text-center">Thank you for helping us improve</p>
+                <p className="text-emerald-300 font-bold text-xs tracking-[0.18em] uppercase">
+                  Bug Report Submitted!
+                </p>
+                <p className="text-cyan-200/55 text-[10px] text-center tracking-wider">
+                  Thank you for helping us improve
+                </p>
               </div>
             ) : (
               <>
                 {/* Description */}
                 <div className="space-y-2">
-                  <label className="text-[10px] text-gray-500 font-medium uppercase tracking-wider">
-                    Describe the issue
+                  <label className="text-[9px] text-cyan-300/80 font-bold uppercase tracking-[0.2em]">
+                    | Describe the issue
                   </label>
                   <textarea
                     value={bugDescription}
                     onChange={(e) => setBugDescription(e.target.value)}
                     placeholder="What went wrong? Please be as detailed as possible..."
-                    className="w-full h-32 bg-[#111] border border-gray-800 rounded-lg px-3 py-2 text-xs text-gray-200 placeholder-gray-600 focus:border-red-500/40 focus:ring-1 focus:ring-red-500/20 focus:outline-none transition-all resize-none"
+                    className="w-full h-32 bg-[#070f18]/90 border border-cyan-500/30 rounded-lg px-3 py-2.5 text-xs text-cyan-100 placeholder-cyan-500/35 focus:border-red-400/70 focus:ring-1 focus:ring-red-400/30 focus:outline-none transition-all resize-none shadow-[inset_0_0_16px_rgba(0,240,255,0.04)]"
                   />
                 </div>
 
                 {/* Image Upload */}
                 <div className="space-y-2">
-                  <label className="text-[10px] text-gray-500 font-medium uppercase tracking-wider">
-                    Screenshots (optional)
+                  <label className="text-[9px] text-cyan-300/80 font-bold uppercase tracking-[0.2em]">
+                    | Screenshots (optional)
                   </label>
                   <input
                     type="file"
@@ -210,14 +325,14 @@ const HelpPanel: React.FC<HelpPanelProps> = ({ isOpen, onClose, userEmail, userI
                     multiple
                     className="hidden"
                   />
-                  
+
                   {bugImages.length < 5 && (
                     <button
                       onClick={() => fileInputRef.current?.click()}
-                      className="w-full py-3 border border-dashed border-gray-700 rounded-lg flex items-center justify-center gap-2 text-gray-500 hover:text-gray-300 hover:border-gray-600 transition-colors"
+                      className="w-full py-3 border border-dashed border-cyan-500/35 bg-[#070f18]/70 rounded-lg flex items-center justify-center gap-2 text-cyan-300/65 hover:text-cyan-200 hover:border-cyan-400/70 hover:bg-cyan-500/10 transition-all"
                     >
-                      <Image size={16} />
-                      <span className="text-xs">Add Screenshots</span>
+                      <Image size={15} />
+                      <span className="text-[11px] uppercase tracking-wider">Add Screenshots</span>
                     </button>
                   )}
 
@@ -226,14 +341,14 @@ const HelpPanel: React.FC<HelpPanelProps> = ({ isOpen, onClose, userEmail, userI
                     <div className="flex flex-wrap gap-2">
                       {bugImages.map((image, index) => (
                         <div key={index} className="relative group">
-                          <img 
-                            src={URL.createObjectURL(image)} 
+                          <img
+                            src={URL.createObjectURL(image)}
                             alt={`Screenshot ${index + 1}`}
-                            className="w-16 h-16 object-cover rounded-lg border border-gray-800"
+                            className="w-16 h-16 object-cover rounded-lg border border-cyan-500/35"
                           />
                           <button
                             onClick={() => removeImage(index)}
-                            className="absolute -top-1 -right-1 w-5 h-5 bg-red-500 rounded-full flex items-center justify-center opacity-0 group-hover:opacity-100 transition-opacity"
+                            className="absolute -top-1 -right-1 w-5 h-5 bg-red-500 border border-red-300 rounded-full flex items-center justify-center opacity-0 group-hover:opacity-100 transition-opacity shadow-[0_0_8px_rgba(239,68,68,0.6)]"
                           >
                             <X size={10} className="text-white" />
                           </button>
@@ -241,35 +356,35 @@ const HelpPanel: React.FC<HelpPanelProps> = ({ isOpen, onClose, userEmail, userI
                       ))}
                     </div>
                   )}
-                  <p className="text-[10px] text-gray-600">{bugImages.length}/5 images</p>
+                  <p className="text-[9px] text-cyan-400/55 tracking-widest">{bugImages.length}/5 IMAGES</p>
                 </div>
 
                 {/* User Info Note */}
-                <div className="p-3 bg-gray-900/50 rounded-lg border border-gray-800/50">
-                  <p className="text-[10px] text-gray-500">
+                <div className="p-3 bg-[#070f18]/80 rounded-lg border border-cyan-500/20">
+                  <p className="text-[10px] text-cyan-200/55 leading-relaxed">
                     Your account details and device info will be included to help us investigate.
                   </p>
                 </div>
 
                 {/* Error Message */}
                 {submitError && (
-                  <p className="text-xs text-red-400 text-center">{submitError}</p>
+                  <p className="text-[11px] text-red-400 text-center tracking-wide">{submitError}</p>
                 )}
 
                 {/* Submit Button */}
                 <button
                   onClick={handleSubmitBug}
                   disabled={isSubmitting || !bugDescription.trim()}
-                  className="w-full py-3 bg-gradient-to-r from-red-500/20 to-red-600/10 text-red-400 border border-red-500/30 rounded-lg font-medium text-sm flex items-center justify-center gap-2 hover:from-red-500/30 hover:to-red-600/20 transition-all disabled:opacity-50 disabled:cursor-not-allowed"
+                  className="w-full py-3 bg-gradient-to-r from-red-500/25 to-red-600/15 text-red-300 border border-red-400/50 rounded-lg font-bold text-xs uppercase tracking-[0.2em] flex items-center justify-center gap-2 hover:border-red-400 hover:shadow-[0_0_20px_rgba(239,68,68,0.35)] transition-all disabled:opacity-45 disabled:cursor-not-allowed"
                 >
                   {isSubmitting ? (
                     <>
-                      <Loader2 size={16} className="animate-spin" />
+                      <Loader2 size={15} className="animate-spin" />
                       Submitting...
                     </>
                   ) : (
                     <>
-                      <Send size={16} />
+                      <Send size={15} />
                       Submit Bug Report
                     </>
                   )}
@@ -291,17 +406,21 @@ const HelpPanel: React.FC<HelpPanelProps> = ({ isOpen, onClose, userEmail, userI
                     href={item.href}
                     target="_blank"
                     rel="noopener noreferrer"
-                    className={`flex items-center gap-4 p-4 rounded-xl border ${colors.border} ${colors.hover} transition-all group`}
+                    className={`relative flex items-center gap-3.5 p-3.5 rounded-xl bg-[#070f18]/85 border ${colors.border} ${colors.glow} ${colors.hover} transition-all group overflow-hidden`}
                   >
-                    <div className={`w-10 h-10 rounded-lg ${colors.bg} flex items-center justify-center`}>
-                      <Icon size={20} className={colors.text} />
+                    <span className={`absolute top-0 left-0 w-2 h-2 border-t-2 border-l-2 pointer-events-none ${colors.corner}`} />
+                    <span className={`absolute bottom-0 right-0 w-2 h-2 border-b-2 border-r-2 pointer-events-none ${colors.corner}`} />
+                    <div className={`w-9 h-9 rounded-lg border ${colors.bg} flex items-center justify-center flex-shrink-0`}>
+                      <Icon size={18} className={colors.text} />
                     </div>
-                    <div className="flex-1">
-                      <div className="flex items-center gap-2">
-                        <span className="text-sm font-medium text-gray-200">{item.label}</span>
-                        <ExternalLink size={12} className="text-gray-600 group-hover:text-gray-400 transition-colors" />
+                    <div className="flex-1 min-w-0">
+                      <div className="flex items-center gap-1.5">
+                        <span className="text-xs font-bold text-white tracking-wider uppercase truncate">
+                          {item.label}
+                        </span>
+                        <ExternalLink size={11} className="text-cyan-400/50 group-hover:text-cyan-200 transition-colors flex-shrink-0" />
                       </div>
-                      <p className="text-[11px] text-gray-500">{item.description}</p>
+                      <p className="text-[10px] text-cyan-200/55 mt-0.5 truncate">{item.description}</p>
                     </div>
                   </a>
                 );
@@ -311,14 +430,18 @@ const HelpPanel: React.FC<HelpPanelProps> = ({ isOpen, onClose, userEmail, userI
                 <button
                   key={item.id}
                   onClick={item.action}
-                  className={`w-full flex items-center gap-4 p-4 rounded-xl border ${colors.border} ${colors.hover} transition-all text-left`}
+                  className={`relative w-full flex items-center gap-3.5 p-3.5 rounded-xl bg-[#070f18]/85 border ${colors.border} ${colors.glow} ${colors.hover} transition-all text-left overflow-hidden`}
                 >
-                  <div className={`w-10 h-10 rounded-lg ${colors.bg} flex items-center justify-center`}>
-                    <Icon size={20} className={colors.text} />
+                  <span className={`absolute top-0 left-0 w-2 h-2 border-t-2 border-l-2 pointer-events-none ${colors.corner}`} />
+                  <span className={`absolute bottom-0 right-0 w-2 h-2 border-b-2 border-r-2 pointer-events-none ${colors.corner}`} />
+                  <div className={`w-9 h-9 rounded-lg border ${colors.bg} flex items-center justify-center flex-shrink-0`}>
+                    <Icon size={18} className={colors.text} />
                   </div>
-                  <div className="flex-1">
-                    <span className="text-sm font-medium text-gray-200">{item.label}</span>
-                    <p className="text-[11px] text-gray-500">{item.description}</p>
+                  <div className="flex-1 min-w-0">
+                    <span className="text-xs font-bold text-white tracking-wider uppercase block truncate">
+                      {item.label}
+                    </span>
+                    <p className="text-[10px] text-cyan-200/55 mt-0.5 truncate">{item.description}</p>
                   </div>
                 </button>
               );
@@ -327,14 +450,36 @@ const HelpPanel: React.FC<HelpPanelProps> = ({ isOpen, onClose, userEmail, userI
         )}
       </div>
 
-      {/* Footer */}
-      <div className="p-4 border-t border-gray-900 bg-[#0a0a0a]/50">
-        <p className="text-[10px] text-gray-600 text-center">
-          Need help? Contact us at{' '}
-          <a href="mailto:support@mymickey.ai" className="text-purple-400 hover:text-purple-300">
+      {/* BOTTOM STATUS FOOTER BAR */}
+      <div className="relative z-10 px-4 py-3 border-t border-cyan-500/25 bg-[#04080e]/95 space-y-2">
+        <p className="text-[10px] text-cyan-200/55 text-center tracking-wider">
+          Need help?{' '}
+          <a href="mailto:support@mymickey.ai" className="text-cyan-300 hover:text-emerald-300 transition-colors">
             support@mymickey.ai
           </a>
         </p>
+        <div className="flex items-center justify-between pt-1 border-t border-cyan-500/15">
+          <div className="flex items-center gap-1.5 text-[8px] text-cyan-300/65 uppercase tracking-[0.2em]">
+            <Activity size={11} className="text-emerald-400 animate-pulse" />
+            <span>SYS: STABLE</span>
+          </div>
+          <div className="flex items-center gap-2">
+            <div className="flex gap-[3px] items-end h-3">
+              {[0.5, 0.9, 0.6, 1, 0.45, 0.8].map((peak, i) => (
+                <span
+                  key={i}
+                  className="w-[2px] rounded-sm bg-gradient-to-t from-cyan-500 to-emerald-300"
+                  style={{
+                    height: `${Math.round(peak * 10)}px`,
+                    animation: `helpPanelEq ${0.85 + (i % 3) * 0.2}s ease-in-out infinite`,
+                    animationDelay: `${i * 80}ms`,
+                  }}
+                />
+              ))}
+            </div>
+            <Zap size={11} className="text-cyan-400 drop-shadow-[0_0_5px_#00f0ff]" />
+          </div>
+        </div>
       </div>
     </aside>
   );

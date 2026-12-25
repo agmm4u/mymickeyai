@@ -1,6 +1,5 @@
-
 import React from 'react';
-import { Settings, Sliders, Cpu, RefreshCw, Zap } from 'lucide-react';
+import { Settings, Sliders, Cpu, RefreshCw, Zap, Activity } from 'lucide-react';
 import { SettingsState } from '../types';
 import { NEURAL_PRESETS } from '../constants';
 
@@ -19,119 +18,233 @@ const SettingsPanel: React.FC<SettingsPanelProps> = ({ settings, onChange, onApp
   )?.[0];
 
   return (
-    <aside className={`workspace-panel workspace-panel--right absolute top-0 right-0 h-full w-[85%] sm:w-72 md:w-80 bg-[#0a0a0a]/98 backdrop-blur-xl border-l border-gray-800/50 p-5 transition-transform duration-500 ease-out z-[55] flex flex-col shadow-[-20px_0_60px_rgba(0,0,0,0.5)] ${isOpen ? 'translate-x-0' : 'translate-x-full'}`}>
-      <div className="flex items-center gap-3 mb-6 border-b border-gray-900 pb-4">
-        <Settings size={18} className="text-cyan-500" />
-        <h2 className="text-cyan-400 font-bold glow-cyan uppercase tracking-tighter text-sm font-mono">
-          NEURAL_CONFIG
-        </h2>
+    <aside
+      className={`workspace-panel workspace-panel--right absolute top-0 right-0 h-full w-[85%] sm:w-72 md:w-80 bg-[#03060a] backdrop-blur-xl border-l border-cyan-500/35 transition-transform duration-500 ease-out z-[55] flex flex-col font-mono text-gray-100 overflow-hidden shadow-[-20px_0_80px_rgba(0,240,255,0.14)] ${
+        isOpen ? 'translate-x-0' : 'translate-x-full'
+      }`}
+    >
+      {/* Inline Keyframes for Cyberpunk Scanline & Equalizer */}
+      <style>{`
+        @keyframes settingsPanelScanline {
+          0% { transform: translateY(-100%); }
+          100% { transform: translateY(100vh); }
+        }
+        @keyframes settingsPanelEq {
+          0%, 100% { transform: scaleY(0.3); opacity: 0.6; }
+          50% { transform: scaleY(1); opacity: 1; }
+        }
+      `}</style>
+
+      {/* Deep Grid & Scanline Overlay */}
+      <div
+        className="absolute inset-0 pointer-events-none opacity-25"
+        style={{
+          backgroundImage:
+            'linear-gradient(rgba(0,240,255,0.06) 1px, transparent 1px), linear-gradient(90deg, rgba(0,240,255,0.06) 1px, transparent 1px)',
+          backgroundSize: '36px 36px',
+        }}
+        aria-hidden="true"
+      />
+      <div
+        className="absolute inset-0 pointer-events-none opacity-[0.06]"
+        style={{
+          backgroundImage:
+            'repeating-linear-gradient(0deg, #00f0ff 0px, #00f0ff 1px, transparent 1px, transparent 4px)',
+        }}
+        aria-hidden="true"
+      />
+      <div
+        className="absolute left-0 right-0 h-20 pointer-events-none opacity-[0.07] bg-gradient-to-b from-transparent via-cyan-400 to-transparent"
+        style={{ animation: 'settingsPanelScanline 8s linear infinite' }}
+        aria-hidden="true"
+      />
+
+      {/* TOP HEADER BAR */}
+      <div className="relative z-10 flex items-center justify-between px-4 py-3.5 border-b border-cyan-500/25 bg-[#050b12]/90 backdrop-blur-md">
+        <div className="flex items-center gap-3 min-w-0">
+          <div className="relative p-2 rounded-lg bg-cyan-500/10 border border-cyan-400/50 shadow-[0_0_16px_rgba(0,240,255,0.28)] flex-shrink-0">
+            <Settings size={16} className="text-cyan-300 animate-spin" style={{ animationDuration: '12s' }} />
+            <span className="absolute -top-0.5 -left-0.5 w-1.5 h-1.5 border-t-2 border-l-2 border-cyan-300" />
+            <span className="absolute -bottom-0.5 -right-0.5 w-1.5 h-1.5 border-b-2 border-r-2 border-emerald-300" />
+          </div>
+          <div className="min-w-0">
+            <h2 className="text-cyan-300 font-bold uppercase tracking-[0.2em] text-xs sm:text-sm drop-shadow-[0_0_8px_rgba(0,240,255,0.55)] truncate">
+              NEURAL_CONFIG
+            </h2>
+            <p className="text-[8px] text-cyan-200/55 uppercase tracking-[0.22em] mt-0.5">
+              CORE: <span className="text-emerald-400">TUNABLE</span> // v2.4.9
+            </p>
+          </div>
+        </div>
+        <span className="text-[9px] px-2 py-0.5 rounded-full bg-emerald-500/10 border border-emerald-400/40 text-emerald-300 font-bold tracking-widest flex-shrink-0">
+          ● LIVE
+        </span>
       </div>
 
-      <div className="flex-grow overflow-y-auto custom-scrollbar space-y-8 text-xs font-mono pr-1">
-        {/* Runtime Status */}
-        <div className="p-4 bg-cyan-950/10 border border-cyan-500/20 rounded-lg space-y-3">
-          <div className="flex items-center gap-2 mb-1">
-            <Cpu size={12} className="text-cyan-400" />
-            <h3 className="text-cyan-500 font-bold uppercase tracking-widest text-[9px]">Engine State</h3>
+      {/* SCROLLABLE CONTENT */}
+      <div className="relative z-10 flex-grow overflow-y-auto custom-scrollbar p-4 space-y-5 text-xs font-mono">
+        {/* Runtime Status HUD Card */}
+        <div className="relative p-4 bg-[#070f18]/85 border border-cyan-500/35 rounded-xl shadow-[inset_0_0_24px_rgba(0,240,255,0.06)] space-y-3 overflow-hidden">
+          <span className="absolute top-0 left-0 w-2.5 h-2.5 border-t-2 border-l-2 border-cyan-400 pointer-events-none" />
+          <span className="absolute bottom-0 right-0 w-2.5 h-2.5 border-b-2 border-r-2 border-emerald-400 pointer-events-none" />
+
+          <div className="flex items-center justify-between border-b border-cyan-500/15 pb-2">
+            <div className="flex items-center gap-2">
+              <Cpu size={13} className="text-cyan-300 animate-pulse" />
+              <h3 className="text-cyan-300 font-bold uppercase tracking-[0.2em] text-[9px]">Engine State</h3>
+            </div>
+            <span className="text-[8px] text-cyan-400/50 tracking-widest">SYS_OK</span>
           </div>
+
           <div className="grid grid-cols-2 gap-y-2 text-[9px]">
-            <span className="text-gray-600 uppercase">Status:</span>
-            <span className="text-emerald-400 flex items-center gap-1.5">
-              <span className="w-1.5 h-1.5 rounded-full bg-emerald-500 animate-pulse inline-block"></span>
+            <span className="text-cyan-200/50 uppercase tracking-wider">Status:</span>
+            <span className="text-emerald-300 font-bold flex items-center gap-1.5">
+              <span className="w-1.5 h-1.5 rounded-full bg-emerald-400 shadow-[0_0_8px_#00ff88] animate-pulse inline-block" />
               ACTIVE
             </span>
-            <span className="text-gray-600 uppercase">Context:</span> <span className="text-gray-300">{(settings.maxTokens / 1024).toFixed(1)}k PKTS</span>
-            <span className="text-gray-600 uppercase">Volatility:</span> <span className="text-gray-300">{settings.temperature}</span>
-            <span className="text-gray-600 uppercase">Mode:</span> <span className="text-gray-300">{settings.workspaceMode}</span>
+            <span className="text-cyan-200/50 uppercase tracking-wider">Context:</span>
+            <span className="text-cyan-200 font-bold">{(settings.maxTokens / 1024).toFixed(1)}k PKTS</span>
+            <span className="text-cyan-200/50 uppercase tracking-wider">Volatility:</span>
+            <span className="text-amber-300 font-bold">{settings.temperature}</span>
+            <span className="text-cyan-200/50 uppercase tracking-wider">Mode:</span>
+            <span className="text-violet-300 font-bold truncate">{settings.workspaceMode}</span>
           </div>
         </div>
 
         {/* Persona / System Prompt */}
-        <div className="space-y-3">
+        <div className="space-y-2">
           <div className="flex justify-between items-center">
-            <h3 className="text-green-500 font-bold uppercase text-[9px] tracking-widest">System Directive</h3>
-            <span className="text-[8px] text-gray-700">EDITABLE</span>
+            <h3 className="text-emerald-300 font-bold uppercase text-[9px] tracking-[0.2em]">| System Directive</h3>
+            <span className="text-[8px] px-1.5 py-0.5 rounded bg-emerald-500/10 border border-emerald-500/30 text-emerald-300/80">
+              EDITABLE
+            </span>
           </div>
-          <textarea
-            value={settings.customPrompt}
-            onChange={(e) => onChange({ ...settings, customPrompt: e.target.value })}
-            rows={5}
-            className="w-full bg-black/60 border border-gray-800 rounded-lg p-3 text-gray-400 focus:border-cyan-500/50 focus:outline-none focus:ring-1 focus:ring-cyan-500/10 resize-none text-[10px] leading-relaxed transition-all"
-            placeholder="Input system instructions..."
-          />
+          <div className="relative">
+            <textarea
+              value={settings.customPrompt}
+              onChange={(e) => onChange({ ...settings, customPrompt: e.target.value })}
+              rows={5}
+              className="w-full bg-[#070f18]/90 border border-emerald-500/30 rounded-xl p-3 text-cyan-100/85 placeholder-cyan-500/35 focus:border-cyan-400/70 focus:outline-none focus:ring-1 focus:ring-cyan-400/25 resize-none text-[10px] leading-relaxed transition-all shadow-[inset_0_0_18px_rgba(0,255,136,0.04)]"
+              placeholder="Input system instructions..."
+            />
+          </div>
         </div>
 
         {/* Neural Presets */}
-        <div className="space-y-3">
-          <h3 className="text-yellow-500 font-bold uppercase text-[9px] tracking-widest">Quick Presets</h3>
+        <div className="space-y-2.5">
+          <h3 className="text-amber-300 font-bold uppercase text-[9px] tracking-[0.2em]">| Quick Presets</h3>
           <div className="grid grid-cols-2 gap-2">
-            {Object.keys(NEURAL_PRESETS).map(t => (
-              <button
-                key={t}
-                onClick={() => onApplyPreset(t)}
-                className={`text-[9px] uppercase p-2.5 rounded border transition-all font-bold tracking-wider ${activePreset === t
-                    ? 'border-cyan-500/60 bg-cyan-500/15 text-cyan-300'
-                    : 'border-gray-800 hover:border-cyan-500/50 hover:bg-cyan-500/10 text-gray-600 hover:text-cyan-300'
+            {Object.keys(NEURAL_PRESETS).map((t) => {
+              const isActive = activePreset === t;
+              return (
+                <button
+                  key={t}
+                  onClick={() => onApplyPreset(t)}
+                  className={`relative text-[9px] uppercase p-2.5 rounded-lg border transition-all font-bold tracking-[0.16em] overflow-hidden ${
+                    isActive
+                      ? 'border-cyan-400/80 bg-cyan-500/20 text-cyan-200 shadow-[0_0_16px_rgba(0,240,255,0.28)]'
+                      : 'border-cyan-500/25 bg-[#070f18]/80 text-cyan-200/55 hover:border-cyan-400/60 hover:bg-cyan-500/10 hover:text-cyan-200'
                   }`}
-              >
-                {t}
-              </button>
-            ))}
+                >
+                  {isActive && (
+                    <span className="absolute top-0 left-0 w-1.5 h-1.5 border-t-2 border-l-2 border-cyan-300" />
+                  )}
+                  {t}
+                </button>
+              );
+            })}
           </div>
         </div>
 
         {/* Precision Sliders */}
-        <div className="space-y-6 pt-2">
-          <div className="flex flex-col space-y-3">
+        <div className="space-y-4 pt-1">
+          <div className="relative p-3.5 rounded-xl bg-[#070f18]/85 border border-amber-500/30 shadow-[inset_0_0_18px_rgba(255,170,0,0.04)] space-y-3">
             <div className="flex justify-between items-center">
-              <label className="text-gray-500 uppercase text-[9px] tracking-widest flex items-center gap-2">
-                <Sliders size={10} /> Volatility
+              <label className="text-amber-200/80 uppercase text-[9px] tracking-[0.2em] flex items-center gap-2">
+                <Sliders size={11} className="text-amber-300" /> Volatility
               </label>
-              <span className="text-cyan-400 font-bold tabular-nums">{settings.temperature}</span>
+              <span className="text-amber-300 font-bold tabular-nums drop-shadow-[0_0_6px_rgba(255,170,0,0.55)]">
+                {settings.temperature}
+              </span>
             </div>
             <input
               type="range"
-              min="0" max="2" step="0.1"
+              min="0"
+              max="2"
+              step="0.1"
               value={settings.temperature}
               onChange={(e) => onChange({ ...settings, temperature: parseFloat(e.target.value) })}
-              className="w-full accent-emerald-500 h-1 bg-gray-900 rounded-lg appearance-none cursor-pointer"
+              className="w-full accent-cyan-400 h-1.5 bg-cyan-950 rounded-lg appearance-none cursor-pointer"
             />
+            <div className="flex justify-between text-[8px] text-cyan-500/50 tracking-widest">
+              <span>0.0 PRECISE</span>
+              <span>1.0 BALANCED</span>
+              <span>2.0 CREATIVE</span>
+            </div>
           </div>
 
-          <div className="flex flex-col space-y-3">
+          <div className="relative p-3.5 rounded-xl bg-[#070f18]/85 border border-emerald-500/30 shadow-[inset_0_0_18px_rgba(0,255,136,0.04)] space-y-2">
             <div className="flex justify-between items-center">
-              <label className="text-gray-500 uppercase text-[9px] tracking-widest flex items-center gap-2">
-                <Zap size={10} /> Output Limit
+              <label className="text-emerald-200/80 uppercase text-[9px] tracking-[0.2em] flex items-center gap-2">
+                <Zap size={11} className="text-emerald-300" /> Output Limit
               </label>
-              <span className="text-emerald-400 font-bold text-[9px] tracking-wider">AUTO</span>
+              <span className="text-emerald-300 font-bold text-[9px] tracking-widest px-1.5 py-0.5 rounded bg-emerald-500/10 border border-emerald-400/35">
+                AUTO
+              </span>
             </div>
-            <div className="p-2.5 bg-emerald-950/10 border border-emerald-500/15 rounded text-[8px] text-gray-500 leading-relaxed">
+            <p className="text-[9px] text-cyan-200/55 leading-relaxed">
               Each provider&apos;s native max is used automatically. If a response hits the limit, another provider continues seamlessly.
-            </div>
+            </p>
           </div>
         </div>
 
         {/* Agent Name / Protocol ID */}
-        <div className="space-y-4 pt-4 border-t border-gray-900">
-          <div className="flex flex-col space-y-2">
-            <label className="text-gray-700 uppercase text-[9px] tracking-widest">Agent Name</label>
-            <input
-              type="text"
-              value={settings.agentName}
-              onChange={(e) => onChange({ ...settings, agentName: e.target.value })}
-              className="bg-black border border-gray-800 rounded p-2 text-gray-400 focus:border-green-500/50 outline-none text-[10px] uppercase font-bold tracking-widest"
-            />
-          </div>
+        <div className="space-y-2 pt-3 border-t border-cyan-500/20">
+          <label className="text-violet-300/85 uppercase text-[9px] font-bold tracking-[0.2em] block">
+            | Agent Name
+          </label>
+          <input
+            type="text"
+            value={settings.agentName}
+            onChange={(e) => onChange({ ...settings, agentName: e.target.value })}
+            className="w-full bg-[#070f18]/90 border border-violet-500/35 rounded-lg p-2.5 text-cyan-100 focus:border-cyan-400/70 focus:ring-1 focus:ring-cyan-400/25 outline-none text-[10px] uppercase font-bold tracking-[0.18em] transition-all"
+          />
         </div>
       </div>
 
-      <button
-        onClick={onReset}
-        className="mt-8 w-full p-4 rounded-lg border border-red-900/30 bg-red-950/10 hover:bg-red-900/20 text-red-500 text-[10px] font-bold uppercase tracking-[0.2em] transition-all flex items-center justify-center gap-2 group"
-      >
-        <RefreshCw size={14} className="group-hover:rotate-180 transition-transform duration-700" />
-        Factory Wipe
-      </button>
+      {/* BOTTOM ACTION + STATUS FOOTER */}
+      <div className="relative z-10 p-4 border-t border-cyan-500/25 bg-[#04080e]/95 space-y-3">
+        <button
+          onClick={onReset}
+          className="w-full p-3 rounded-lg border border-red-500/45 bg-red-500/10 hover:bg-red-500/20 hover:border-red-400 hover:shadow-[0_0_20px_rgba(239,68,68,0.3)] text-red-300 text-[10px] font-bold uppercase tracking-[0.22em] transition-all flex items-center justify-center gap-2 group"
+        >
+          <RefreshCw size={13} className="group-hover:rotate-180 transition-transform duration-700" />
+          Factory Wipe
+        </button>
+
+        <div className="flex items-center justify-between pt-1 border-t border-cyan-500/15">
+          <div className="flex items-center gap-1.5 text-[8px] text-cyan-300/65 uppercase tracking-[0.2em]">
+            <Activity size={11} className="text-emerald-400 animate-pulse" />
+            <span>CONFIG: SYNCED</span>
+          </div>
+          <div className="flex items-center gap-2">
+            <div className="flex gap-[3px] items-end h-3">
+              {[0.5, 0.9, 0.6, 1, 0.45, 0.8].map((peak, i) => (
+                <span
+                  key={i}
+                  className="w-[2px] rounded-sm bg-gradient-to-t from-cyan-500 to-emerald-300"
+                  style={{
+                    height: `${Math.round(peak * 10)}px`,
+                    animation: `settingsPanelEq ${0.85 + (i % 3) * 0.2}s ease-in-out infinite`,
+                    animationDelay: `${i * 80}ms`,
+                  }}
+                />
+              ))}
+            </div>
+            <Zap size={11} className="text-cyan-400 drop-shadow-[0_0_5px_#00f0ff]" />
+          </div>
+        </div>
+      </div>
     </aside>
   );
 };

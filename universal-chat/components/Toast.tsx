@@ -50,11 +50,59 @@ const iconMap: Record<ToastType, React.ElementType> = {
     info: Info,
 };
 
-const colorMap: Record<ToastType, { border: string; icon: string; bg: string }> = {
-    success: { border: 'border-emerald-500/30', icon: 'text-emerald-400', bg: 'from-emerald-500/10 to-emerald-600/5' },
-    error: { border: 'border-red-500/30', icon: 'text-red-400', bg: 'from-red-500/10 to-red-600/5' },
-    warning: { border: 'border-amber-500/30', icon: 'text-amber-400', bg: 'from-amber-500/10 to-amber-600/5' },
-    info: { border: 'border-cyan-500/30', icon: 'text-cyan-400', bg: 'from-cyan-500/10 to-cyan-600/5' },
+const colorMap: Record<
+    ToastType,
+    {
+        border: string;
+        icon: string;
+        bg: string;
+        corner: string;
+        badge: string;
+        glow: string;
+        label: string;
+        title: string;
+    }
+> = {
+    success: {
+        border: 'border-emerald-400/50',
+        icon: 'text-emerald-300',
+        bg: 'from-[#061412]/95 via-[#070f18]/95 to-[#050b12]/95',
+        corner: 'border-emerald-400',
+        badge: 'bg-emerald-500/15 border-emerald-400/40',
+        glow: 'shadow-[0_0_24px_rgba(0,255,136,0.18),inset_0_0_18px_rgba(0,255,136,0.06)]',
+        label: 'SYS_OK',
+        title: 'text-emerald-200',
+    },
+    error: {
+        border: 'border-red-400/55',
+        icon: 'text-red-300',
+        bg: 'from-[#16070a]/95 via-[#0b0a12]/95 to-[#050b12]/95',
+        corner: 'border-red-400',
+        badge: 'bg-red-500/15 border-red-400/45',
+        glow: 'shadow-[0_0_24px_rgba(239,68,68,0.2),inset_0_0_18px_rgba(239,68,68,0.06)]',
+        label: 'ERR_ALERT',
+        title: 'text-red-200',
+    },
+    warning: {
+        border: 'border-amber-400/55',
+        icon: 'text-amber-300',
+        bg: 'from-[#161006]/95 via-[#0b0d14]/95 to-[#050b12]/95',
+        corner: 'border-amber-400',
+        badge: 'bg-amber-500/15 border-amber-400/45',
+        glow: 'shadow-[0_0_24px_rgba(255,170,0,0.18),inset_0_0_18px_rgba(255,170,0,0.06)]',
+        label: 'WARN_SIG',
+        title: 'text-amber-200',
+    },
+    info: {
+        border: 'border-cyan-400/55',
+        icon: 'text-cyan-300',
+        bg: 'from-[#06131c]/95 via-[#070f18]/95 to-[#050b12]/95',
+        corner: 'border-cyan-400',
+        badge: 'bg-cyan-500/15 border-cyan-400/45',
+        glow: 'shadow-[0_0_24px_rgba(0,240,255,0.2),inset_0_0_18px_rgba(0,240,255,0.06)]',
+        label: 'INFO_LINK',
+        title: 'text-cyan-200',
+    },
 };
 
 /** Mount this once at app root */
@@ -74,22 +122,68 @@ const ToastContainer: React.FC = () => {
     if (items.length === 0) return null;
 
     return (
-        <div className="fixed top-4 right-4 z-[9999] flex flex-col gap-2 pointer-events-none">
+        <div className="fixed top-4 right-4 z-[9999] flex flex-col gap-2.5 pointer-events-none font-mono">
+            {/* Inline Keyframes for HUD Slide-In */}
+            <style>{`
+                @keyframes toastHudIn {
+                    from { opacity: 0; transform: translateX(18px) scale(0.96); }
+                    to { opacity: 1; transform: translateX(0) scale(1); }
+                }
+            `}</style>
+
             {items.map(item => {
                 const Icon = iconMap[item.type];
                 const colors = colorMap[item.type];
                 return (
                     <div
                         key={item.id}
-                        className={`pointer-events-auto flex items-start gap-3 px-4 py-3 rounded-xl border ${colors.border} bg-gradient-to-r ${colors.bg} backdrop-blur-xl shadow-lg max-w-sm animate-[slideIn_0.3s_ease-out]`}
+                        style={{ animation: 'toastHudIn 0.28s cubic-bezier(0.16, 1, 0.3, 1)' }}
+                        className={`pointer-events-auto relative flex items-start gap-3 px-4 py-3 rounded-xl border ${colors.border} bg-gradient-to-r ${colors.bg} backdrop-blur-xl ${colors.glow} max-w-sm overflow-hidden`}
                     >
-                        <Icon className={`w-5 h-5 mt-0.5 shrink-0 ${colors.icon}`} />
-                        <div className="flex-1 min-w-0">
-                            <p className="text-sm font-medium text-white">{item.title}</p>
-                            {item.message && <p className="text-xs text-gray-400 mt-0.5">{item.message}</p>}
+                        {/* Corner Brackets */}
+                        <span className={`absolute top-0 left-0 w-2 h-2 border-t-2 border-l-2 pointer-events-none ${colors.corner}`} />
+                        <span className={`absolute bottom-0 right-0 w-2 h-2 border-b-2 border-r-2 pointer-events-none ${colors.corner}`} />
+
+                        {/* Faint Scanline Strip */}
+                        <div
+                            className="absolute inset-0 pointer-events-none opacity-[0.06]"
+                            style={{
+                                backgroundImage:
+                                    'repeating-linear-gradient(0deg, #00f0ff 0px, #00f0ff 1px, transparent 1px, transparent 4px)',
+                            }}
+                            aria-hidden="true"
+                        />
+
+                        {/* Neon Icon Badge */}
+                        <div className={`relative z-10 p-1.5 rounded-lg border shrink-0 mt-0.5 ${colors.badge}`}>
+                            <Icon className={`w-4 h-4 ${colors.icon}`} />
                         </div>
-                        <button onClick={() => dismiss(item.id)} className="shrink-0 text-gray-500 hover:text-gray-300 transition-colors">
-                            <X className="w-4 h-4" />
+
+                        {/* Text Content */}
+                        <div className="relative z-10 flex-1 min-w-0">
+                            <div className="flex items-center gap-2">
+                                <span className={`text-[8px] font-bold tracking-[0.2em] uppercase opacity-75 ${colors.icon}`}>
+                                    {colors.label}
+                                </span>
+                                <span className="h-[1px] flex-1 bg-white/10" />
+                            </div>
+                            <p className={`text-xs font-bold tracking-wider uppercase mt-0.5 ${colors.title}`}>
+                                {item.title}
+                            </p>
+                            {item.message && (
+                                <p className="text-[11px] text-cyan-100/65 mt-0.5 leading-snug break-words">
+                                    {item.message}
+                                </p>
+                            )}
+                        </div>
+
+                        {/* Dismiss Button */}
+                        <button
+                            onClick={() => dismiss(item.id)}
+                            aria-label="Dismiss notification"
+                            className="relative z-10 shrink-0 p-1 rounded border border-transparent text-cyan-300/50 hover:text-red-400 hover:border-red-500/40 hover:bg-red-500/10 transition-all"
+                        >
+                            <X className="w-3.5 h-3.5" />
                         </button>
                     </div>
                 );

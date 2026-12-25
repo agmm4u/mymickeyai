@@ -1,6 +1,5 @@
-
 import React, { useEffect, useState, useCallback, useMemo } from 'react';
-import { X, Cpu, Activity, Zap, TrendingUp, Clock, Server, Gauge, MessageSquare, FileText, Timer, Hash } from 'lucide-react';
+import { X, Cpu, Activity, Zap, TrendingUp, Clock, Server, Gauge, MessageSquare, FileText, Timer, Hash, Wifi } from 'lucide-react';
 import { NAV_ITEMS } from '../constants';
 import { NavItem, SettingsState, Message, ChatSession } from '../types';
 
@@ -62,6 +61,20 @@ const NavigationDrawer: React.FC<NavigationDrawerProps> = ({
   const modelDisplay = agentModel.split('/').pop() || agentModel;
   const fallbackCount = agentFallbacks.length;
 
+  // Live ticking Grid Time clock
+  const [gridTime, setGridTime] = useState<string>(() => {
+    const now = new Date();
+    return now.toTimeString().slice(0, 8);
+  });
+
+  useEffect(() => {
+    if (!isOpen) return;
+    const timer = setInterval(() => {
+      setGridTime(new Date().toTimeString().slice(0, 8));
+    }, 1000);
+    return () => clearInterval(timer);
+  }, [isOpen]);
+
   // Per-user analytics computed from real message data
   const userStats = useMemo(() => {
     const userMessages = messages.filter(m => m.sender === 'YOU');
@@ -112,19 +125,19 @@ const NavigationDrawer: React.FC<NavigationDrawerProps> = ({
   }, [messages, sessions]);
 
   // Activity chart — real message frequency across all sessions
-  const chartBars = useMemo(() => {
-    // Collect all messages from every session + current messages
+  const { chartBars, peakCount } = useMemo(() => {
     const allMessages: Message[] = [
       ...messages,
       ...sessions.filter(s => !s.active).flatMap(s => s.messages),
     ];
 
     if (allMessages.length === 0) {
-      // No data — show flat empty bars
-      return [...Array(48)].map(() => ({ height: 4, isFailed: false }));
+      return {
+        chartBars: [...Array(48)].map(() => ({ height: 6, count: 0, isFailed: false })),
+        peakCount: 0,
+      };
     }
 
-    // Parse message timestamps into Date objects
     const now = new Date();
     const today = now.toDateString();
     const parsed = allMessages
@@ -134,22 +147,24 @@ const NavigationDrawer: React.FC<NavigationDrawerProps> = ({
       })
       .filter((d): d is Date => d !== null);
 
-    // Bucket into 48 half-hour slots (24h)
     const buckets = new Array(48).fill(0);
     const nowMs = now.getTime();
     for (const d of parsed) {
       let diffMs = nowMs - d.getTime();
-      // If timestamp appears to be in the future (parsed as today but from yesterday), shift back 24h
       if (diffMs < 0) diffMs += 86400000;
       const slot = 47 - Math.min(47, Math.floor(diffMs / (30 * 60 * 1000)));
       buckets[slot]++;
     }
 
     const maxCount = Math.max(...buckets, 1);
-    return buckets.map(count => ({
-      height: count === 0 ? 4 : 10 + (count / maxCount) * 90,
-      isFailed: false,
-    }));
+    return {
+      chartBars: buckets.map(count => ({
+        height: count === 0 ? 5 : 14 + (count / maxCount) * 86,
+        count,
+        isFailed: false,
+      })),
+      peakCount: maxCount,
+    };
   }, [messages, sessions]);
 
   // Live stats — fetched from real backend
@@ -189,229 +204,521 @@ const NavigationDrawer: React.FC<NavigationDrawerProps> = ({
     return () => clearInterval(interval);
   }, [isOpen, fetchMetrics]);
 
+  // Build SVG path for glowing overlay wave in 24h chart
+  const wavePath = useMemo(() => {
+    if (!chartBars.length) return '';
+    const w = 1000;
+    const h = 120;
+    const step = w / (chartBars.length - 1);
+    return chartBars
+      .map((b, i) => {
+        const x = i * step;
+        const y = h - (b.height / 100) * (h - 14) - 4;
+        return `${i === 0 ? 'M' : 'L'} ${x.toFixed(1)} ${y.toFixed(1)}`;
+      })
+      .join(' ');
+  }, [chartBars]);
+
+  const waveAreaPath = useMemo(() => {
+    if (!wavePath) return '';
+    return `${wavePath} L 1000 120 L 0 120 Z`;
+  }, [wavePath]);
+
+  const latencyStatus = stats.avgLatency === 0
+    ? { label: 'CALIBRATING', color: 'text-amber-400' }
+    : stats.avgLatency < 300
+    ? { label: 'OPTIMAL', color: 'text-emerald-400' }
+    : { label: 'ELEVATED', color: 'text-red-400' };
+
   return (
     <div
-      className={`cyber-drawer fixed inset-0 bg-[#0d0d0d] z-[200] transition-all duration-300 ease-out flex flex-col shadow-[0_-30px_100px_rgba(0,0,0,0.9)] ${isOpen ? 'translate-y-0' : 'translate-y-full'}`}
+      className={`cyber-drawer fixed inset-0 bg-[#03060a] z-[200] transition-all duration-300 ease-out flex flex-col font-mono text-gray-100 overflow-hidden shadow-[0_-30px_120px_rgba(0,240,255,0.12)] ${isOpen ? 'translate-y-0' : 'translate-y-full'}`}
     >
-      {/* Decorative Matrix Scan Line */}
-      <div className="absolute inset-0 pointer-events-none overflow-hidden opacity-5">
-        <div className="w-full h-full bg-[linear-gradient(rgba(16,185,129,0.1)_1px,transparent_1px)] bg-[length:100%_4px] animate-[pulse_3s_infinite]"></div>
-      </div>
+      {/* Inline Keyframes for 60fps HUD Animations */}
+      <style>{`
+        @keyframes cyberScanline {
+          0% { transform: translateY(-100%); }
+          100% { transform: translateY(100vh); }
+        }
+        @keyframes cyberEqPulse {
+          0%, 100% { transform: scaleY(0.28); opacity: 0.65; }
+          50% { transform: scaleY(1); opacity: 1; }
+        }
+        @keyframes cyberSpinSlow {
+          from { transform: rotate(0deg); }
+          to { transform: rotate(360deg); }
+        }
+        @keyframes cyberSpinReverse {
+          from { transform: rotate(360deg); }
+          to { transform: rotate(0deg); }
+        }
+        @keyframes cyberGlowPulse {
+          0%, 100% { opacity: 0.5; filter: drop-shadow(0 0 6px currentColor); }
+          50% { opacity: 1; filter: drop-shadow(0 0 14px currentColor); }
+        }
+      `}</style>
 
-      {/* Compact Header */}
-      <div className="flex items-center justify-between px-6 py-4 relative z-10 border-b border-gray-800/50">
-        <div className="flex items-center gap-3">
-          <div className="p-2 bg-emerald-500/10 rounded-lg border border-emerald-500/20">
-            <Cpu size={20} className="text-emerald-500 animate-pulse" />
+      {/* Background Deep Grid & Scanline Overlay */}
+      <div
+        className="absolute inset-0 pointer-events-none opacity-25"
+        style={{
+          backgroundImage:
+            'linear-gradient(rgba(0,240,255,0.06) 1px, transparent 1px), linear-gradient(90deg, rgba(0,240,255,0.06) 1px, transparent 1px)',
+          backgroundSize: '36px 36px',
+        }}
+      />
+      <div
+        className="absolute inset-0 pointer-events-none opacity-[0.06]"
+        style={{
+          backgroundImage: 'repeating-linear-gradient(0deg, #00f0ff 0px, #00f0ff 1px, transparent 1px, transparent 4px)',
+        }}
+      />
+      <div
+        className="absolute left-0 right-0 h-24 pointer-events-none opacity-[0.07] bg-gradient-to-b from-transparent via-cyan-400 to-transparent"
+        style={{ animation: 'cyberScanline 7s linear infinite' }}
+      />
+
+      {/* TOP HEADER BAR */}
+      <div className="relative z-10 flex items-center justify-between px-5 py-3 border-b border-cyan-500/25 bg-[#050b12]/90 backdrop-blur-md">
+        {/* Left: Core Title + Telemetry */}
+        <div className="flex items-center gap-3.5">
+          <div className="relative p-2.5 rounded-lg bg-cyan-500/10 border border-cyan-400/50 shadow-[0_0_18px_rgba(0,240,255,0.28)]">
+            <Cpu size={20} className="text-cyan-300 animate-pulse" />
+            <span className="absolute -top-0.5 -left-0.5 w-2 h-2 border-t-2 border-l-2 border-cyan-300" />
+            <span className="absolute -bottom-0.5 -right-0.5 w-2 h-2 border-b-2 border-r-2 border-cyan-300" />
           </div>
           <div>
-            <h3 className="text-emerald-400 font-bold text-lg tracking-[0.2em] font-mono leading-none">
+            <h3 className="text-cyan-300 font-bold text-lg tracking-[0.22em] leading-none drop-shadow-[0_0_10px_rgba(0,240,255,0.65)]">
               MY_MICKEY_AI
             </h3>
-            <p className="text-[9px] text-emerald-600/60 uppercase font-mono tracking-[0.3em] mt-1">
-              STATUS: <span className="text-emerald-400">ONLINE</span> | LATENCY: <span className="text-emerald-400">{stats.avgLatency || '...'}MS</span>
+            <p className="text-[9px] text-cyan-200/60 uppercase tracking-[0.22em] mt-1.5 flex flex-wrap items-center gap-x-1.5">
+              <span>STATUS: <span className="text-emerald-400">ONLINE</span></span>
+              <span className="text-cyan-500/40">//</span>
+              <span>LATENCY: <span className="text-amber-300">{stats.avgLatency ? `${stats.avgLatency}MS` : '...MS'}</span></span>
+              <span className="text-cyan-500/40 hidden sm:inline">//</span>
+              <span className="hidden sm:inline">PROTOCOL: <span className="text-cyan-300">v2.4.9</span></span>
+              <span className="text-cyan-500/40 hidden md:inline">//</span>
+              <span className="hidden md:inline text-emerald-400/80">ENCRYPTED</span>
             </p>
           </div>
         </div>
-        <button
-          onClick={onClose}
-          className="text-gray-500 hover:text-red-500 p-2 hover:bg-red-500/5 rounded-full border border-gray-800 hover:border-red-500/20 transition-all"
-        >
-          <X size={20} />
-        </button>
+
+        {/* Center: Live EKG Waveform + Micro Telemetry */}
+        <div className="hidden lg:flex items-center gap-4 px-4 py-1.5 rounded-lg bg-black/40 border border-emerald-500/20">
+          <svg width="110" height="28" viewBox="0 0 110 28" className="overflow-visible">
+            <polyline
+              fill="none"
+              stroke="#00ff88"
+              strokeWidth="1.6"
+              points="0,14 14,14 22,5 28,23 36,10 42,18 48,14 66,14 74,4 80,24 88,12 96,14 110,14"
+              style={{ filter: 'drop-shadow(0 0 5px #00ff88)' }}
+            />
+          </svg>
+          <div className="text-[8px] leading-tight text-cyan-400/60 uppercase tracking-widest border-l border-cyan-500/20 pl-3">
+            <div>MOD: <span className="text-cyan-200">{providerDisplay}</span></div>
+            <div>CORE: <span className="text-emerald-300">{modelDisplay.slice(0, 14)}</span></div>
+            <div>FBK: <span className="text-amber-300">{fallbackCount} READY</span></div>
+          </div>
+        </div>
+
+        {/* Right: Ping, Active State, Grid Clock, Close */}
+        <div className="flex items-center gap-4">
+          <div className="hidden sm:flex items-center gap-2 text-[10px]">
+            <Wifi size={14} className="text-cyan-400 animate-pulse" />
+            <div className="text-right leading-tight">
+              <div className="text-cyan-400/70">PING: <span className="text-cyan-200">{stats.avgLatency ? `${stats.avgLatency}ms` : 'LIVE'}</span></div>
+              <div className="text-emerald-400/80 text-[8px] tracking-widest">CORE_SYS: ACTIVE</div>
+            </div>
+          </div>
+          <div className="hidden md:block text-right leading-tight border-l border-cyan-500/25 pl-3">
+            <div className="text-[8px] text-cyan-500/70 tracking-widest">GRID TIME</div>
+            <div className="text-xs font-bold text-cyan-200 tracking-wider">{gridTime}</div>
+          </div>
+          <button
+            onClick={onClose}
+            aria-label="Close panel"
+            className="text-cyan-300/70 hover:text-red-400 p-2 rounded-full bg-black/50 border border-cyan-500/30 hover:border-red-500/60 hover:shadow-[0_0_15px_rgba(239,68,68,0.45)] transition-all"
+          >
+            <X size={18} />
+          </button>
+        </div>
       </div>
 
-      {/* Active Model Info */}
-      <div className="px-6 py-4 border-b border-gray-800/50">
-        <div className="p-4 rounded-xl bg-gradient-to-r from-orange-500/10 to-amber-500/10 border border-emerald-500/20">
-          <div className="flex items-center justify-between">
-            <div className="flex items-center gap-4">
-              <span className="text-4xl">{agentIcon}</span>
+      {/* HERO BANNER — MICKEY NEURAL LINK STRIP */}
+      <div className="relative z-10 px-5 pt-4 pb-2">
+        <div className="relative rounded-xl p-[1px] bg-gradient-to-r from-cyan-500/60 via-violet-500/50 to-emerald-500/60 shadow-[0_0_28px_rgba(0,240,255,0.12)]">
+          <div className="relative rounded-[11px] px-5 py-3.5 bg-gradient-to-r from-[#0b1020] via-[#09121e] to-[#061816] flex items-center justify-between overflow-hidden">
+            {/* Subtle horizontal circuit trace */}
+            <div className="absolute inset-x-0 top-1/2 h-[1px] bg-gradient-to-r from-transparent via-cyan-400/15 to-transparent pointer-events-none" />
+
+            <div className="relative flex items-center gap-4">
+              <div className="relative flex items-center justify-center w-12 h-12 rounded-full bg-violet-500/15 border border-violet-400/50 shadow-[0_0_22px_rgba(168,85,247,0.45)]">
+                <span className="text-2xl drop-shadow-[0_0_10px_rgba(0,240,255,0.65)]">{agentIcon}</span>
+                <span
+                  className="absolute inset-0 rounded-full border border-dashed border-cyan-300/50"
+                  style={{ animation: 'cyberSpinSlow 14s linear infinite' }}
+                />
+              </div>
               <div>
-                <div className="text-lg font-bold text-white">{agentName}</div>
-                {agentSpecialty && (
-                  <div className="text-[10px] text-gray-400 mt-0.5 font-mono uppercase tracking-widest">{agentSpecialty}{agentCategory ? ` • ${agentCategory}` : ''}</div>
+                <div className="text-xl font-bold text-white tracking-wide drop-shadow-[0_0_10px_rgba(255,255,255,0.28)]">
+                  {agentName}
+                </div>
+                {agentSpecialty ? (
+                  <div className="text-[10px] text-cyan-200/70 mt-0.5 uppercase tracking-[0.22em]">
+                    {agentSpecialty}{agentCategory ? ` • ${agentCategory}` : ''}
+                  </div>
+                ) : (
+                  <div className="text-[9px] text-violet-300/70 uppercase tracking-[0.22em]">
+                    NEURAL INTERFACE // {providerDisplay.toUpperCase()}
+                  </div>
                 )}
               </div>
             </div>
-            <div className="flex items-center gap-2">
-              <div className={`w-2 h-2 rounded-full ${isLive ? 'bg-emerald-500' : 'bg-yellow-500'} animate-pulse`}></div>
-              <span className={`text-xs ${isLive ? 'text-emerald-400' : 'text-yellow-400'} font-mono`}>{isLive ? 'LIVE' : 'SIM'}</span>
+
+            {/* Right: Live Equalizer + Neural Link Status */}
+            <div className="relative flex items-center gap-4">
+              <div className="hidden sm:flex items-center gap-[3px] h-7">
+                {[0.5, 0.9, 0.6, 1, 0.4, 0.85, 0.65, 1, 0.55, 0.75, 0.35, 0.8].map((peak, i) => (
+                  <span
+                    key={i}
+                    className="w-[2.5px] rounded-full bg-gradient-to-t from-cyan-400 to-emerald-300 origin-center"
+                    style={{
+                      height: `${Math.round(peak * 24)}px`,
+                      animation: `cyberEqPulse ${0.8 + (i % 4) * 0.22}s ease-in-out infinite`,
+                      animationDelay: `${i * 75}ms`,
+                      boxShadow: '0 0 6px rgba(0,255,136,0.5)',
+                    }}
+                  />
+                ))}
+              </div>
+              <div className="flex items-center gap-2 px-3 py-1 rounded-full bg-black/50 border border-emerald-500/30">
+                <span className={`w-2 h-2 rounded-full ${isLive ? 'bg-emerald-400 shadow-[0_0_10px_#00ff88]' : 'bg-amber-400 shadow-[0_0_10px_#ffaa00]'} animate-pulse`} />
+                <span className={`text-[10px] font-bold tracking-widest ${isLive ? 'text-emerald-300' : 'text-amber-300'}`}>
+                  {isLive ? 'LIVE // NEURAL LINK ESTABLISHED' : 'SIM // STANDBY LINK'}
+                </span>
+              </div>
             </div>
+          </div>
+        </div>
+
+        {/* Sub-bar Metadata Strip */}
+        <div className="flex items-center justify-between px-2 pt-2 text-[9px] text-cyan-400/60 tracking-[0.2em]">
+          <div className="flex items-center gap-2">
+            <span className="text-cyan-300/80">| AGENT CORE: <span className="text-emerald-300">{displayId}</span></span>
+            <span className="hidden sm:inline tracking-tighter text-cyan-500/35">////////</span>
+          </div>
+          <div className="hidden md:block text-cyan-500/50">
+            PROVIDER: {providerDisplay.toUpperCase()} // {modelDisplay.toUpperCase()}
           </div>
         </div>
       </div>
 
-      {/* Analytics Dashboard */}
-      <div className="flex-1 overflow-y-auto p-6 relative z-10">
-        {/* Your Session Stats */}
-        <div className="grid grid-cols-2 lg:grid-cols-4 gap-4 mb-6">
-          {/* Messages Sent */}
-          <div className="bg-[#111111] border border-gray-800/50 rounded-xl p-4 hover:border-cyan-500/30 transition-all">
-            <div className="flex items-center justify-between mb-3">
-              <span className="text-[10px] text-gray-500 font-mono uppercase tracking-widest">Messages Sent</span>
-              <MessageSquare size={14} className="text-cyan-500" />
+      {/* MAIN ANALYTICS DASHBOARD */}
+      <div className="flex-1 overflow-y-auto px-5 py-3 relative z-10 space-y-4">
+        {/* 4 PRIMARY REAL-TIME METRIC CARDS */}
+        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
+          {/* 1. MESSAGES SENT */}
+          <div className="relative bg-[#070f18]/85 border border-cyan-500/35 rounded-xl p-4 shadow-[inset_0_0_24px_rgba(0,240,255,0.06)] hover:border-cyan-400/70 transition-all overflow-hidden">
+            <span className="absolute top-0 left-0 w-3 h-3 border-t-2 border-l-2 border-cyan-400" />
+            <span className="absolute top-0 right-0 w-3 h-3 border-t-2 border-r-2 border-cyan-400" />
+            <span className="absolute bottom-0 left-0 w-3 h-3 border-b-2 border-l-2 border-cyan-400" />
+            <span className="absolute bottom-0 right-0 w-3 h-3 border-b-2 border-r-2 border-cyan-400" />
+
+            <div className="flex items-center justify-between mb-2">
+              <span className="text-[10px] text-cyan-200/80 uppercase tracking-[0.2em]">Messages Sent</span>
+              <div className="p-1.5 rounded bg-cyan-500/10 border border-cyan-400/30">
+                <MessageSquare size={13} className="text-cyan-300" />
+              </div>
             </div>
-            <div className="relative h-24 flex items-center justify-center">
-              <svg className="w-20 h-20 transform -rotate-90">
-                <circle cx="40" cy="40" r="35" fill="none" stroke="#1f2937" strokeWidth="6" />
+
+            <div className="relative h-28 flex items-center justify-center">
+              <svg className="w-24 h-24 transform -rotate-90" viewBox="0 0 100 100">
+                <circle cx="50" cy="50" r="42" fill="none" stroke="rgba(0,240,255,0.12)" strokeWidth="2" strokeDasharray="3 4" />
+                <circle cx="50" cy="50" r="35" fill="none" stroke="#102233" strokeWidth="7" />
                 <circle
-                  cx="40" cy="40" r="35" fill="none" stroke="#06b6d4" strokeWidth="6"
+                  cx="50" cy="50" r="35" fill="none" stroke="#00f0ff" strokeWidth="7"
                   strokeDasharray={`${Math.min((userStats.userMessageCount / Math.max(userStats.totalMessages, 1)) * 220, 220)} 220`}
                   strokeLinecap="round"
-                  className="drop-shadow-[0_0_8px_rgba(6,182,212,0.5)]"
+                  style={{ filter: 'drop-shadow(0 0 8px #00f0ff)' }}
                 />
               </svg>
               <div className="absolute text-center">
-                <div className="text-lg font-bold text-cyan-400">{userStats.userMessageCount}</div>
-                <div className="text-[8px] text-gray-500 uppercase">You</div>
+                <div className="text-xl font-bold text-cyan-300 drop-shadow-[0_0_8px_rgba(0,240,255,0.6)]">
+                  {userStats.userMessageCount}
+                </div>
+                <div className="text-[8px] text-cyan-200/50 uppercase tracking-widest">YOU</div>
               </div>
             </div>
-            <div className="text-center text-[10px] text-gray-400 font-mono mt-2">
-              {userStats.agentMessageCount} agent replies
+
+            <div className="text-center text-[9px] text-cyan-200/70 tracking-wider mt-1 border-t border-cyan-500/15 pt-2">
+              {userStats.agentMessageCount} agent replies <span className="text-cyan-500/40">//</span>{' '}
+              <span className="text-emerald-400">OK: {stats.successRate}%</span>
             </div>
           </div>
 
-          {/* Words Generated */}
-          <div className="bg-[#111111] border border-gray-800/50 rounded-xl p-4 hover:border-emerald-500/30 transition-all">
-            <div className="flex items-center justify-between mb-3">
-              <span className="text-[10px] text-gray-500 font-mono uppercase tracking-widest">Words Generated</span>
-              <FileText size={14} className="text-emerald-500" />
+          {/* 2. WORDS GENERATED */}
+          <div className="relative bg-[#070f18]/85 border border-emerald-500/35 rounded-xl p-4 shadow-[inset_0_0_24px_rgba(0,255,136,0.06)] hover:border-emerald-400/70 transition-all overflow-hidden">
+            <span className="absolute top-0 left-0 w-3 h-3 border-t-2 border-l-2 border-emerald-400" />
+            <span className="absolute top-0 right-0 w-3 h-3 border-t-2 border-r-2 border-emerald-400" />
+            <span className="absolute bottom-0 left-0 w-3 h-3 border-b-2 border-l-2 border-emerald-400" />
+            <span className="absolute bottom-0 right-0 w-3 h-3 border-b-2 border-r-2 border-emerald-400" />
+
+            <div className="flex items-center justify-between mb-2">
+              <span className="text-[10px] text-emerald-200/80 uppercase tracking-[0.2em]">Words Generated</span>
+              <div className="p-1.5 rounded bg-emerald-500/10 border border-emerald-400/30">
+                <FileText size={13} className="text-emerald-300" />
+              </div>
             </div>
-            <div className="relative h-24 flex items-center justify-center">
-              <svg className="w-20 h-20 transform -rotate-90">
-                <circle cx="40" cy="40" r="35" fill="none" stroke="#1f2937" strokeWidth="6" />
+
+            <div className="relative h-28 flex items-center justify-center">
+              <svg className="w-24 h-24 transform -rotate-90" viewBox="0 0 100 100">
                 <circle
-                  cx="40" cy="40" r="35" fill="none" stroke="#10b981" strokeWidth="6"
+                  cx="50" cy="50" r="42" fill="none" stroke="rgba(0,255,136,0.3)" strokeWidth="2.5" strokeDasharray="2 5"
+                  style={{ transformOrigin: '50% 50%', animation: 'cyberSpinSlow 24s linear infinite' }}
+                />
+                <circle cx="50" cy="50" r="35" fill="none" stroke="#0e261d" strokeWidth="7" />
+                <circle
+                  cx="50" cy="50" r="35" fill="none" stroke="#00ff88" strokeWidth="7"
                   strokeDasharray={`${Math.min((userStats.wordsGenerated / Math.max(userStats.wordsGenerated + userStats.userWords, 1)) * 220, 220)} 220`}
                   strokeLinecap="round"
-                  className="drop-shadow-[0_0_8px_rgba(16,185,129,0.5)]"
+                  style={{ filter: 'drop-shadow(0 0 9px #00ff88)' }}
                 />
               </svg>
               <div className="absolute text-center">
-                <div className="text-lg font-bold text-emerald-400">{userStats.wordsGenerated > 999 ? `${(userStats.wordsGenerated / 1000).toFixed(1)}K` : userStats.wordsGenerated}</div>
-                <div className="text-[8px] text-gray-500 uppercase">Words</div>
+                <div className="text-xl font-bold text-emerald-300 drop-shadow-[0_0_8px_rgba(0,255,136,0.6)]">
+                  {userStats.wordsGenerated > 999 ? `${(userStats.wordsGenerated / 1000).toFixed(1)}K` : userStats.wordsGenerated}
+                </div>
+                <div className="text-[8px] text-emerald-200/50 uppercase tracking-widest">WORDS</div>
               </div>
             </div>
-            <div className="text-center text-[10px] text-gray-400 font-mono mt-2">
-              ~{userStats.avgResponseWords} avg/reply
+
+            <div className="text-center text-[9px] text-emerald-200/70 tracking-wider mt-1 border-t border-emerald-500/15 pt-2">
+              ~{userStats.avgResponseWords} avg/reply <span className="text-emerald-500/40">//</span>{' '}
+              <span className="text-cyan-300">MAX: {userStats.longestResponse}c</span>
             </div>
           </div>
 
-          {/* Avg Latency */}
-          <div className="bg-[#111111] border border-gray-800/50 rounded-xl p-4 hover:border-yellow-500/30 transition-all">
-            <div className="flex items-center justify-between mb-3">
-              <span className="text-[10px] text-gray-500 font-mono uppercase tracking-widest">Avg Latency</span>
-              <Clock size={14} className="text-yellow-500" />
+          {/* 3. AVG LATENCY */}
+          <div className="relative bg-[#070f18]/85 border border-amber-500/35 rounded-xl p-4 shadow-[inset_0_0_24px_rgba(255,170,0,0.06)] hover:border-amber-400/70 transition-all overflow-hidden">
+            <span className="absolute top-0 left-0 w-3 h-3 border-t-2 border-l-2 border-amber-400" />
+            <span className="absolute top-0 right-0 w-3 h-3 border-t-2 border-r-2 border-amber-400" />
+            <span className="absolute bottom-0 left-0 w-3 h-3 border-b-2 border-l-2 border-amber-400" />
+            <span className="absolute bottom-0 right-0 w-3 h-3 border-b-2 border-r-2 border-amber-400" />
+
+            <div className="flex items-center justify-between mb-2">
+              <span className="text-[10px] text-amber-200/80 uppercase tracking-[0.2em]">Avg Latency</span>
+              <div className="p-1.5 rounded bg-amber-500/10 border border-amber-400/30">
+                <Clock size={13} className="text-amber-300" />
+              </div>
             </div>
-            <div className="relative h-24 flex items-center justify-center">
-              <svg className="w-20 h-20 transform -rotate-90">
-                <circle cx="40" cy="40" r="35" fill="none" stroke="#1f2937" strokeWidth="6" />
+
+            <div className="relative h-28 flex items-center justify-center">
+              <svg className="w-24 h-24 transform -rotate-90" viewBox="0 0 100 100">
+                <circle cx="50" cy="50" r="42" fill="none" stroke="rgba(255,170,0,0.22)" strokeWidth="2" strokeDasharray="6 4" />
+                <circle cx="50" cy="50" r="35" fill="none" stroke="#261c0a" strokeWidth="7" />
                 <circle
-                  cx="40" cy="40" r="35" fill="none" stroke="#eab308" strokeWidth="6"
-                  strokeDasharray={`${Math.min((stats.avgLatency / 500) * 220, 220)} 220`}
+                  cx="50" cy="50" r="35" fill="none" stroke="#ffaa00" strokeWidth="7"
+                  strokeDasharray={`${Math.min(((stats.avgLatency || 12) / 500) * 220, 220)} 220`}
                   strokeLinecap="round"
-                  className="drop-shadow-[0_0_8px_rgba(234,179,8,0.5)]"
+                  style={{ filter: 'drop-shadow(0 0 8px #ffaa00)' }}
                 />
               </svg>
               <div className="absolute text-center">
-                <div className="text-lg font-bold text-yellow-400">{stats.avgLatency || '...'}</div>
-                <div className="text-[8px] text-gray-500 uppercase">MS</div>
+                <div className="text-xl font-bold text-amber-300 drop-shadow-[0_0_8px_rgba(255,170,0,0.6)]">
+                  {stats.avgLatency ? `${stats.avgLatency}` : '...'}
+                </div>
+                <div className="text-[8px] text-amber-200/50 uppercase tracking-widest">MS</div>
               </div>
             </div>
-            <div className="text-center text-[10px] text-gray-400 font-mono mt-2">
-              Target: &lt;300ms
+
+            <div className="text-center text-[9px] text-amber-200/70 tracking-wider mt-1 border-t border-amber-500/15 pt-2">
+              Target: &lt;300ms <span className="text-amber-500/40">//</span>{' '}
+              <span className={latencyStatus.color}>{latencyStatus.label}</span>
             </div>
           </div>
 
-          {/* Session Time */}
-          <div className="bg-[#111111] border border-gray-800/50 rounded-xl p-4 hover:border-emerald-500/30 transition-all">
-            <div className="flex items-center justify-between mb-3">
-              <span className="text-[10px] text-gray-500 font-mono uppercase tracking-widest">Session Time</span>
-              <Timer size={14} className="text-emerald-500" />
+          {/* 4. SESSION TIME */}
+          <div className="relative bg-[#070f18]/85 border border-violet-500/35 rounded-xl p-4 shadow-[inset_0_0_24px_rgba(168,85,247,0.08)] hover:border-violet-400/70 transition-all overflow-hidden">
+            <span className="absolute top-0 left-0 w-3 h-3 border-t-2 border-l-2 border-cyan-400" />
+            <span className="absolute top-0 right-0 w-3 h-3 border-t-2 border-r-2 border-violet-400" />
+            <span className="absolute bottom-0 left-0 w-3 h-3 border-b-2 border-l-2 border-violet-400" />
+            <span className="absolute bottom-0 right-0 w-3 h-3 border-b-2 border-r-2 border-cyan-400" />
+
+            <div className="flex items-center justify-between mb-2">
+              <span className="text-[10px] text-violet-200/80 uppercase tracking-[0.2em]">Session Time</span>
+              <div className="p-1.5 rounded bg-violet-500/10 border border-violet-400/30">
+                <Timer size={13} className="text-violet-300" />
+              </div>
             </div>
-            <div className="relative h-24 flex items-center justify-center">
-              <svg className="w-20 h-20 transform -rotate-90">
-                <circle cx="40" cy="40" r="35" fill="none" stroke="#1f2937" strokeWidth="6" />
+
+            <div className="relative h-28 flex items-center justify-center">
+              <svg className="w-24 h-24 transform -rotate-90" viewBox="0 0 100 100">
+                <defs>
+                  <linearGradient id="sessionGrad" x1="0%" y1="0%" x2="100%" y2="100%">
+                    <stop offset="0%" stopColor="#00f0ff" />
+                    <stop offset="100%" stopColor="#a855f7" />
+                  </linearGradient>
+                </defs>
                 <circle
-                  cx="40" cy="40" r="35" fill="none" stroke="#10b981" strokeWidth="6"
-                  strokeDasharray={`${Math.min((userStats.durationMinutes / 60) * 220, 220)} 220`}
+                  cx="50" cy="50" r="42" fill="none" stroke="rgba(168,85,247,0.35)" strokeWidth="2" strokeDasharray="4 4"
+                  style={{ transformOrigin: '50% 50%', animation: 'cyberSpinReverse 18s linear infinite' }}
+                />
+                <circle cx="50" cy="50" r="35" fill="none" stroke="#18122b" strokeWidth="7" />
+                <circle
+                  cx="50" cy="50" r="35" fill="none" stroke="url(#sessionGrad)" strokeWidth="7"
+                  strokeDasharray={`${Math.min(((userStats.durationMinutes || 1) / 60) * 220, 220)} 220`}
                   strokeLinecap="round"
-                  className="drop-shadow-[0_0_8px_rgba(16,185,129,0.5)]"
+                  style={{ filter: 'drop-shadow(0 0 8px #a855f7)' }}
                 />
               </svg>
               <div className="absolute text-center">
-                <div className="text-lg font-bold text-emerald-400">{userStats.durationMinutes}m</div>
-                <div className="text-[8px] text-gray-500 uppercase">{userStats.durationSeconds}s</div>
+                <div className="text-xl font-bold text-cyan-200 drop-shadow-[0_0_8px_rgba(168,85,247,0.65)]">
+                  {userStats.durationMinutes}m
+                </div>
+                <div className="text-[8px] text-violet-300/70 uppercase tracking-widest">{userStats.durationSeconds}s</div>
               </div>
             </div>
-            <div className="text-center text-[10px] text-gray-400 font-mono mt-2">
-              {userStats.sessionCount} session{userStats.sessionCount !== 1 ? 's' : ''}
+
+            <div className="text-center text-[9px] text-violet-200/70 tracking-wider mt-1 border-t border-violet-500/15 pt-2">
+              {userStats.sessionCount} session{userStats.sessionCount !== 1 ? 's' : ''} <span className="text-violet-500/40">//</span>{' '}
+              <span className="text-emerald-400">UPTIME: {stats.uptime}%</span>
             </div>
           </div>
         </div>
 
-        {/* Live Activity Chart */}
-        <div className="bg-[#111111] border border-gray-800/50 rounded-xl p-4 mb-6">
-          <div className="flex items-center justify-between mb-4">
-            <span className="text-xs text-gray-400 font-mono uppercase tracking-widest">Message Activity (24h)</span>
-            <div className="flex items-center gap-4">
-              <div className="flex items-center gap-1">
-                <div className="w-2 h-2 rounded-full bg-emerald-500"></div>
-                <span className="text-[9px] text-gray-500">Messages</span>
+        {/* 24H MESSAGE ACTIVITY CHART */}
+        <div className="relative bg-[#070f18]/90 border border-cyan-500/35 rounded-xl p-4 shadow-[inset_0_0_30px_rgba(0,240,255,0.05)] overflow-hidden">
+          <span className="absolute top-0 left-0 w-3 h-3 border-t-2 border-l-2 border-cyan-400" />
+          <span className="absolute top-0 right-0 w-3 h-3 border-t-2 border-r-2 border-emerald-400" />
+          <span className="absolute bottom-0 left-0 w-3 h-3 border-b-2 border-l-2 border-cyan-400" />
+          <span className="absolute bottom-0 right-0 w-3 h-3 border-b-2 border-r-2 border-emerald-400" />
+
+          <div className="flex flex-wrap items-center justify-between gap-2 mb-3">
+            <div className="flex items-center gap-2">
+              <TrendingUp size={14} className="text-cyan-400" />
+              <span className="text-xs text-cyan-200 uppercase tracking-[0.22em]">Message Activity (24H)</span>
+            </div>
+            <div className="flex items-center gap-3 text-[10px]">
+              <div className="flex items-center gap-1.5 px-2.5 py-0.5 rounded-full bg-emerald-500/10 border border-emerald-400/30">
+                <span className="w-2 h-2 rounded-full bg-emerald-400 shadow-[0_0_8px_#00ff88] animate-pulse" />
+                <span className="text-emerald-300">Messages (Peak: {peakCount}/slot)</span>
               </div>
             </div>
           </div>
-          <div className="h-32 flex items-end gap-1">
-            {chartBars.map((bar, i) => (
-              <div
-                key={i}
-                className={`flex-1 rounded-t transition-all ${bar.isFailed ? 'bg-red-500/60' : 'bg-emerald-500/40 hover:bg-emerald-500/60'}`}
-                style={{ height: `${bar.height}%` }}
-              ></div>
-            ))}
+
+          <div className="relative h-36 pt-2">
+            {/* Horizontal grid lines */}
+            <div className="absolute inset-0 flex flex-col justify-between pointer-events-none opacity-25">
+              {[...Array(5)].map((_, idx) => (
+                <div key={idx} className="w-full border-t border-dashed border-cyan-500/40" />
+              ))}
+            </div>
+
+            {/* Layered SVG Glowing Wave Area */}
+            <svg
+              viewBox="0 0 1000 120"
+              preserveAspectRatio="none"
+              className="absolute inset-0 w-full h-full pointer-events-none z-10"
+            >
+              <defs>
+                <linearGradient id="cyberWaveFill" x1="0" y1="0" x2="0" y2="1">
+                  <stop offset="0%" stopColor="#00ff88" stopOpacity="0.28" />
+                  <stop offset="100%" stopColor="#00f0ff" stopOpacity="0.02" />
+                </linearGradient>
+              </defs>
+              {waveAreaPath && <path d={waveAreaPath} fill="url(#cyberWaveFill)" />}
+              {wavePath && (
+                <path
+                  d={wavePath}
+                  fill="none"
+                  stroke="#00f0ff"
+                  strokeWidth="2"
+                  style={{ filter: 'drop-shadow(0 0 6px #00f0ff)' }}
+                />
+              )}
+            </svg>
+
+            {/* Vertical Neon Gradient Bars */}
+            <div className="relative z-0 h-full flex items-end gap-[3px]">
+              {chartBars.map((bar, i) => (
+                <div
+                  key={i}
+                  title={`Slot ${i + 1}: ${bar.count} msg`}
+                  className={`flex-1 rounded-t-sm transition-all duration-300 ${
+                    bar.isFailed
+                      ? 'bg-gradient-to-t from-red-700/70 to-red-400'
+                      : 'bg-gradient-to-t from-cyan-500/35 via-cyan-400/55 to-emerald-300 hover:brightness-125'
+                  }`}
+                  style={{
+                    height: `${bar.height}%`,
+                    boxShadow: bar.count > 0 ? '0 0 10px rgba(0,255,136,0.45)' : 'none',
+                  }}
+                />
+              ))}
+            </div>
           </div>
-          <div className="flex justify-between mt-2 text-[8px] text-gray-600 font-mono">
-            <span>24h ago</span>
-            <span>12h ago</span>
-            <span>Now</span>
+
+          <div className="flex justify-between mt-2 text-[9px] text-cyan-400/60 tracking-widest border-t border-cyan-500/15 pt-1.5">
+            <span>00:00</span>
+            <span>06:00</span>
+            <span>12:00</span>
+            <span>18:00</span>
+            <span className="text-emerald-300">24:00 (NOW)</span>
           </div>
         </div>
 
-        {/* Per-User Stats Cards */}
-        <div className="grid grid-cols-3 gap-4">
-          <div className="bg-[#111111] border border-gray-800/50 rounded-xl p-4 text-center hover:border-cyan-500/30 transition-all">
-            <div className="text-2xl font-bold text-cyan-400">~{userStats.estimatedTokens > 999 ? `${(userStats.estimatedTokens / 1000).toFixed(1)}K` : userStats.estimatedTokens}</div>
-            <div className="text-[9px] text-gray-500 font-mono uppercase tracking-wider mt-1">Est. Tokens Used</div>
+        {/* BOTTOM 3 SUMMARY TELEMETRY CARDS */}
+        <div className="grid grid-cols-1 sm:grid-cols-3 gap-4 pb-1">
+          <div className="relative bg-[#070f18]/85 border border-cyan-500/30 rounded-xl p-4 text-center hover:border-cyan-400/60 transition-all">
+            <Hash size={13} className="absolute top-3 right-3 text-cyan-500/50" />
+            <div className="text-2xl font-bold text-cyan-300 drop-shadow-[0_0_8px_rgba(0,240,255,0.5)]">
+              ~{userStats.estimatedTokens > 999 ? `${(userStats.estimatedTokens / 1000).toFixed(1)}K` : userStats.estimatedTokens}
+            </div>
+            <div className="text-[9px] text-cyan-200/60 uppercase tracking-[0.2em] mt-1">Est. Tokens Used</div>
           </div>
-          <div className="bg-[#111111] border border-gray-800/50 rounded-xl p-4 text-center hover:border-emerald-500/30 transition-all">
-            <div className="text-2xl font-bold text-emerald-400">{userStats.totalMessages}</div>
-            <div className="text-[9px] text-gray-500 font-mono uppercase tracking-wider mt-1">Total Exchanges</div>
+          <div className="relative bg-[#070f18]/85 border border-emerald-500/30 rounded-xl p-4 text-center hover:border-emerald-400/60 transition-all">
+            <Gauge size={13} className="absolute top-3 right-3 text-emerald-500/50" />
+            <div className="text-2xl font-bold text-emerald-300 drop-shadow-[0_0_8px_rgba(0,255,136,0.5)]">
+              {userStats.totalMessages}
+            </div>
+            <div className="text-[9px] text-emerald-200/60 uppercase tracking-[0.2em] mt-1">Total Exchanges</div>
           </div>
-          <div className="bg-[#111111] border border-gray-800/50 rounded-xl p-4 text-center hover:border-yellow-500/30 transition-all">
-            <div className="text-2xl font-bold text-yellow-400">{stats.uptime}%</div>
-            <div className="text-[9px] text-gray-500 font-mono uppercase tracking-wider mt-1">Platform Uptime</div>
+          <div className="relative bg-[#070f18]/85 border border-amber-500/30 rounded-xl p-4 text-center hover:border-amber-400/60 transition-all">
+            <Server size={13} className="absolute top-3 right-3 text-amber-500/50" />
+            <div className="text-2xl font-bold text-amber-300 drop-shadow-[0_0_8px_rgba(255,170,0,0.5)]">
+              {stats.uptime}%
+            </div>
+            <div className="text-[9px] text-amber-200/60 uppercase tracking-[0.2em] mt-1">Platform Uptime</div>
           </div>
         </div>
-
-
       </div>
 
-      {/* Footer */}
-      <div className="px-6 py-4 bg-[#080808]/50 flex justify-between items-center border-t border-gray-800/50">
+      {/* BOTTOM STATUS FOOTER BAR */}
+      <div className="relative z-10 px-5 py-3 bg-[#04080e]/95 flex flex-wrap gap-2 justify-between items-center border-t border-cyan-500/25">
         <div className="flex items-center gap-3">
-          <Activity size={14} className="text-emerald-600 animate-pulse" />
-          <span className="text-[10px] text-emerald-500/70 font-mono uppercase tracking-widest">
-            MY_MICKEY_AI: {displayId}
+          <Activity size={14} className="text-emerald-400 animate-pulse" />
+          <span className="text-[10px] text-cyan-200/80 uppercase tracking-[0.2em]">
+            MY_MICKEY_AI: <span className="text-emerald-300">{displayId}</span>{' '}
+            <span className="text-cyan-500/40 hidden sm:inline">//</span>{' '}
+            <span className="hidden sm:inline text-cyan-300/70">TERMINAL: STABLE // PACKETS: OK</span>
           </span>
         </div>
+
         <div className="flex items-center gap-4">
-          <div className="flex gap-1">
-            {[...Array(8)].map((_, i) => (
-              <div key={i} className={`w-1 h-3 ${i < 6 ? 'bg-emerald-500/30' : 'bg-gray-800'} animate-pulse`} style={{ animationDelay: `${i * 100}ms` }}></div>
+          <div className="flex gap-1 items-end">
+            {[...Array(10)].map((_, i) => (
+              <div
+                key={i}
+                className={`w-1 rounded-sm ${i < 7 ? 'bg-gradient-to-t from-cyan-500 to-emerald-300' : 'bg-cyan-950'} animate-pulse`}
+                style={{
+                  height: `${8 + (i % 3) * 4}px`,
+                  animationDelay: `${i * 90}ms`,
+                  boxShadow: i < 7 ? '0 0 6px rgba(0,255,136,0.45)' : 'none',
+                }}
+              />
             ))}
           </div>
-          <Zap size={14} className="text-emerald-900/50" />
+          <Zap size={14} className="text-cyan-400 drop-shadow-[0_0_6px_#00f0ff]" />
         </div>
       </div>
     </div>
@@ -419,4 +726,3 @@ const NavigationDrawer: React.FC<NavigationDrawerProps> = ({
 };
 
 export default NavigationDrawer;
-
