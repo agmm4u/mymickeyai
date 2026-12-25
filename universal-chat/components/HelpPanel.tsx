@@ -216,6 +216,9 @@ const HelpPanel: React.FC<HelpPanelProps> = ({ isOpen, onClose, userEmail, userI
           0%, 100% { transform: scaleY(0.3); opacity: 0.6; }
           50% { transform: scaleY(1); opacity: 1; }
         }
+        @media (prefers-reduced-motion: reduce) {
+          .hp-motion { animation: none !important; transition: none !important; }
+        }
       `}</style>
 
       {/* Deep Grid & Scanline Overlay */}
@@ -237,7 +240,7 @@ const HelpPanel: React.FC<HelpPanelProps> = ({ isOpen, onClose, userEmail, userI
         aria-hidden="true"
       />
       <div
-        className="absolute left-0 right-0 h-20 pointer-events-none opacity-[0.07] bg-gradient-to-b from-transparent via-cyan-400 to-transparent"
+        className="hp-motion absolute left-0 right-0 h-20 pointer-events-none opacity-[0.07] bg-gradient-to-b from-transparent via-cyan-400 to-transparent"
         style={{ animation: 'helpPanelScanline 8s linear infinite' }}
         aria-hidden="true"
       />
@@ -408,6 +411,10 @@ const HelpPanel: React.FC<HelpPanelProps> = ({ isOpen, onClose, userEmail, userI
                     rel="noopener noreferrer"
                     className={`relative flex items-center gap-3.5 p-3.5 rounded-xl bg-[#070f18]/85 border ${colors.border} ${colors.glow} ${colors.hover} transition-all group overflow-hidden`}
                   >
+                    <span
+                      className="hp-motion pointer-events-none absolute inset-y-0 -left-1/2 w-1/2 skew-x-[-20deg] bg-gradient-to-r from-transparent via-white/15 to-transparent -translate-x-full group-hover:translate-x-[400%] transition-transform duration-700 ease-out"
+                      aria-hidden="true"
+                    />
                     <span className={`absolute top-0 left-0 w-2 h-2 border-t-2 border-l-2 pointer-events-none ${colors.corner}`} />
                     <span className={`absolute bottom-0 right-0 w-2 h-2 border-b-2 border-r-2 pointer-events-none ${colors.corner}`} />
                     <div className={`w-9 h-9 rounded-lg border ${colors.bg} flex items-center justify-center flex-shrink-0`}>
@@ -430,8 +437,12 @@ const HelpPanel: React.FC<HelpPanelProps> = ({ isOpen, onClose, userEmail, userI
                 <button
                   key={item.id}
                   onClick={item.action}
-                  className={`relative w-full flex items-center gap-3.5 p-3.5 rounded-xl bg-[#070f18]/85 border ${colors.border} ${colors.glow} ${colors.hover} transition-all text-left overflow-hidden`}
+                  className={`relative w-full flex items-center gap-3.5 p-3.5 rounded-xl bg-[#070f18]/85 border ${colors.border} ${colors.glow} ${colors.hover} transition-all group text-left overflow-hidden`}
                 >
+                  <span
+                    className="hp-motion pointer-events-none absolute inset-y-0 -left-1/2 w-1/2 skew-x-[-20deg] bg-gradient-to-r from-transparent via-white/15 to-transparent -translate-x-full group-hover:translate-x-[400%] transition-transform duration-700 ease-out"
+                    aria-hidden="true"
+                  />
                   <span className={`absolute top-0 left-0 w-2 h-2 border-t-2 border-l-2 pointer-events-none ${colors.corner}`} />
                   <span className={`absolute bottom-0 right-0 w-2 h-2 border-b-2 border-r-2 pointer-events-none ${colors.corner}`} />
                   <div className={`w-9 h-9 rounded-lg border ${colors.bg} flex items-center justify-center flex-shrink-0`}>
@@ -460,15 +471,19 @@ const HelpPanel: React.FC<HelpPanelProps> = ({ isOpen, onClose, userEmail, userI
         </p>
         <div className="flex items-center justify-between pt-1 border-t border-cyan-500/15">
           <div className="flex items-center gap-1.5 text-[8px] text-cyan-300/65 uppercase tracking-[0.2em]">
-            <Activity size={11} className="text-emerald-400 animate-pulse" />
-            <span>SYS: STABLE</span>
+            <span
+              className="hp-motion w-1.5 h-1.5 rounded-full bg-emerald-400 shadow-[0_0_6px_#00ff88] animate-pulse"
+              aria-hidden="true"
+            />
+            <Activity size={11} className="hp-motion text-emerald-400 animate-pulse" />
+            <span className="hp-motion animate-pulse text-emerald-300/90">SYS: STABLE</span>
           </div>
           <div className="flex items-center gap-2">
             <div className="flex gap-[3px] items-end h-3">
               {[0.5, 0.9, 0.6, 1, 0.45, 0.8].map((peak, i) => (
                 <span
                   key={i}
-                  className="w-[2px] rounded-sm bg-gradient-to-t from-cyan-500 to-emerald-300"
+                  className="hp-motion w-[2px] rounded-sm bg-gradient-to-t from-cyan-500 to-emerald-300"
                   style={{
                     height: `${Math.round(peak * 10)}px`,
                     animation: `helpPanelEq ${0.85 + (i % 3) * 0.2}s ease-in-out infinite`,

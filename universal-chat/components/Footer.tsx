@@ -15,19 +15,33 @@ const Footer: React.FC = () => {
 
   return (
     <footer className="relative bg-[#04080e]/95 border-t border-cyan-500/30 px-4 py-2 text-[10px] font-mono flex flex-wrap gap-2 justify-between items-center z-50 overflow-hidden shadow-[0_-8px_28px_rgba(0,240,255,0.08)]">
-      {/* Inline Keyframes for Equalizer */}
+      {/* Inline Keyframes for Equalizer & Top Shimmer */}
       <style>{`
         @keyframes footerEqPulse {
           0%, 100% { transform: scaleY(0.3); opacity: 0.6; }
           50% { transform: scaleY(1); opacity: 1; }
         }
+        @keyframes footerShimmer {
+          0% { transform: translateX(-120%); opacity: 0; }
+          15% { opacity: 0.9; }
+          85% { opacity: 0.9; }
+          100% { transform: translateX(360%); opacity: 0; }
+        }
+        @media (prefers-reduced-motion: reduce) {
+          .ft-motion { animation: none !important; }
+        }
       `}</style>
 
       {/* Subtle Scanline Glow Line along Top Edge */}
       <div
-        className="absolute inset-x-0 top-0 h-[1px] bg-gradient-to-r from-cyan-500/20 via-emerald-400/60 to-violet-500/30 pointer-events-none"
+        className="absolute inset-x-0 top-0 h-[1px] bg-gradient-to-r from-cyan-500/20 via-emerald-400/60 to-violet-500/30 pointer-events-none overflow-hidden"
         aria-hidden="true"
-      />
+      >
+        <span
+          className="ft-motion block h-full w-1/3 bg-gradient-to-r from-transparent via-cyan-200/85 to-transparent"
+          style={{ animation: 'footerShimmer 5.5s linear infinite' }}
+        />
+      </div>
 
       {/* Left: Brand & System Status */}
       <div className="relative flex items-center gap-2.5 text-cyan-200/80 uppercase tracking-[0.2em]">
@@ -46,7 +60,7 @@ const Footer: React.FC = () => {
           {[0.45, 0.85, 0.6, 1, 0.5, 0.9, 0.65, 0.8].map((peak, i) => (
             <span
               key={i}
-              className="w-[2px] rounded-sm bg-gradient-to-t from-cyan-500 to-emerald-300"
+              className="ft-motion w-[2px] rounded-sm bg-gradient-to-t from-cyan-500 to-emerald-300"
               style={{
                 height: `${Math.round(peak * 11)}px`,
                 animation: `footerEqPulse ${0.85 + (i % 3) * 0.2}s ease-in-out infinite`,

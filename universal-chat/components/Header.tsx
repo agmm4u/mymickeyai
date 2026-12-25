@@ -36,11 +36,29 @@ const Header: React.FC<HeaderProps> = ({
 }) => {
   return (
     <header className="relative bg-[#050b12]/95 backdrop-blur-md border-b border-cyan-500/30 px-3 py-2 flex items-center justify-between flex-shrink-0 z-50 font-mono overflow-hidden shadow-[0_8px_28px_rgba(0,240,255,0.08)]">
+      {/* Inline Keyframes for Bottom Light-Sweep */}
+      <style>{`
+        @keyframes headerBottomSweep {
+          0% { transform: translateX(-120%); opacity: 0; }
+          18% { opacity: 0.9; }
+          82% { opacity: 0.9; }
+          100% { transform: translateX(360%); opacity: 0; }
+        }
+        @media (prefers-reduced-motion: reduce) {
+          .hd-motion { animation: none !important; }
+        }
+      `}</style>
+
       {/* Subtle Bottom Neon Accent Line */}
       <div
-        className="absolute inset-x-0 bottom-0 h-[1px] bg-gradient-to-r from-cyan-500/30 via-emerald-400/60 to-violet-500/30 pointer-events-none"
+        className="absolute inset-x-0 bottom-0 h-[1px] bg-gradient-to-r from-cyan-500/30 via-emerald-400/60 to-violet-500/30 pointer-events-none overflow-hidden"
         aria-hidden="true"
-      />
+      >
+        <span
+          className="hd-motion block h-full w-1/3 bg-gradient-to-r from-transparent via-cyan-200/85 to-transparent"
+          style={{ animation: 'headerBottomSweep 5s ease-in-out infinite' }}
+        />
+      </div>
 
       {/* Left Controls */}
       <div className="relative flex items-center gap-1.5">
@@ -83,6 +101,7 @@ const Header: React.FC<HeaderProps> = ({
           aria-pressed={mapOpen}
           title="Open map panel"
         >
+          <Map size={15} strokeWidth={1.65} />
         </button>
 
         <button

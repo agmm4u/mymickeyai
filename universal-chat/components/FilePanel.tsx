@@ -281,6 +281,15 @@ const FilePanel: React.FC<FilePanelProps> = ({ files, isOpen, onClose, onDeleteF
           0%, 100% { transform: scaleY(0.3); opacity: 0.6; }
           50% { transform: scaleY(1); opacity: 1; }
         }
+        @keyframes filePanelBeam {
+          0% { transform: translateX(-120%); opacity: 0; }
+          20% { opacity: 0.9; }
+          80% { opacity: 0.9; }
+          100% { transform: translateX(360%); opacity: 0; }
+        }
+        @media (prefers-reduced-motion: reduce) {
+          .fp-motion { animation: none !important; }
+        }
       `}</style>
 
       {/* Background Deep Grid & Scanline Overlay */}
@@ -302,13 +311,22 @@ const FilePanel: React.FC<FilePanelProps> = ({ files, isOpen, onClose, onDeleteF
         aria-hidden="true"
       />
       <div
-        className="absolute left-0 right-0 h-24 pointer-events-none opacity-[0.07] bg-gradient-to-b from-transparent via-cyan-400 to-transparent"
+        className="fp-motion absolute left-0 right-0 h-24 pointer-events-none opacity-[0.07] bg-gradient-to-b from-transparent via-cyan-400 to-transparent"
         style={{ animation: 'filePanelScanline 8s linear infinite' }}
         aria-hidden="true"
       />
 
       {/* TOP HEADER BAR */}
-      <div className="relative z-10 flex items-center justify-between px-4 py-3 border-b border-cyan-500/25 bg-[#050b12]/90 backdrop-blur-md">
+      <div className="relative z-10 flex items-center justify-between px-4 py-3 border-b border-cyan-500/25 bg-[#050b12]/90 backdrop-blur-md overflow-hidden">
+        <div
+          className="pointer-events-none absolute top-0 inset-x-0 h-[1.5px] overflow-hidden"
+          aria-hidden="true"
+        >
+          <span
+            className="fp-motion block h-full w-1/3 bg-gradient-to-r from-transparent via-cyan-300/90 to-transparent"
+            style={{ animation: 'filePanelBeam 4.4s ease-in-out infinite' }}
+          />
+        </div>
         <div className="flex items-center gap-3 min-w-0">
           <div className="relative p-2 rounded-lg bg-cyan-500/10 border border-cyan-400/50 shadow-[0_0_16px_rgba(0,240,255,0.28)] flex-shrink-0">
             <FileCode className="w-4 h-4 text-cyan-300 animate-pulse" />
@@ -327,7 +345,10 @@ const FilePanel: React.FC<FilePanelProps> = ({ files, isOpen, onClose, onDeleteF
             <div className="text-[9px] text-cyan-200/60 uppercase tracking-[0.2em] mt-0.5">
               SIZE: <span className="text-amber-300">{totalSize > 1024 ? `${(totalSize / 1024).toFixed(1)} KB` : `${totalSize} B`}</span>
               <span className="text-cyan-500/40 mx-1.5">//</span>
-              <span className="text-emerald-400">VFS: ACTIVE</span>
+              <span className="inline-flex items-center gap-1 text-emerald-400 fp-motion animate-pulse">
+                <span className="w-1.5 h-1.5 rounded-full bg-emerald-400 shadow-[0_0_6px_#00ff88]" aria-hidden="true" />
+                VFS: ACTIVE
+              </span>
             </div>
           </div>
         </div>
@@ -358,9 +379,24 @@ const FilePanel: React.FC<FilePanelProps> = ({ files, isOpen, onClose, onDeleteF
           <span className="absolute bottom-0 left-0 w-2.5 h-2.5 border-b-2 border-l-2 border-cyan-400 pointer-events-none" />
           <span className="absolute bottom-0 right-0 w-2.5 h-2.5 border-b-2 border-r-2 border-emerald-400 pointer-events-none" />
 
-          <div className="flex items-center justify-between px-3 py-1.5 border-b border-cyan-500/20 bg-black/30 text-[9px] uppercase tracking-[0.22em] text-cyan-300/75">
+          <div className="relative flex items-center justify-between px-3 py-1.5 border-b border-cyan-500/20 bg-black/30 text-[9px] uppercase tracking-[0.22em] text-cyan-300/75 overflow-hidden">
+            <div
+              className="pointer-events-none absolute top-0 inset-x-0 h-[1.5px] overflow-hidden"
+              aria-hidden="true"
+            >
+              <span
+                className="fp-motion block h-full w-1/3 bg-gradient-to-r from-transparent via-emerald-300/85 to-transparent"
+                style={{ animation: 'filePanelBeam 5.2s ease-in-out 1.1s infinite' }}
+              />
+            </div>
             <span>| DIRECTORY TREE</span>
-            <span className="text-emerald-400/80">● READY</span>
+            <span className="inline-flex items-center gap-1.5 text-emerald-400/90">
+              <span
+                className="fp-motion w-1.5 h-1.5 rounded-full bg-emerald-400 shadow-[0_0_6px_#00ff88] animate-pulse"
+                aria-hidden="true"
+              />
+              READY
+            </span>
           </div>
 
           <div className="overflow-y-auto py-1.5 px-1" style={{ maxHeight: '220px', minHeight: '80px' }}>
@@ -490,7 +526,7 @@ const FilePanel: React.FC<FilePanelProps> = ({ files, isOpen, onClose, onDeleteF
             {[0.5, 0.9, 0.6, 1, 0.45, 0.85, 0.65].map((peak, i) => (
               <span
                 key={i}
-                className="w-[2.5px] rounded-sm bg-gradient-to-t from-cyan-500 to-emerald-300"
+                className="fp-motion w-[2.5px] rounded-sm bg-gradient-to-t from-cyan-500 to-emerald-300"
                 style={{
                   height: `${Math.round(peak * 12)}px`,
                   animation: `filePanelEq ${0.8 + (i % 3) * 0.22}s ease-in-out infinite`,

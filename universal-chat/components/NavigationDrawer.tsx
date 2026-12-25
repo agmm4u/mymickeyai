@@ -173,6 +173,7 @@ const NavigationDrawer: React.FC<NavigationDrawerProps> = ({
   });
 
   const [isLive, setIsLive] = useState(false);
+  const [hoveredBar, setHoveredBar] = useState<number | null>(null);
 
   // Fetch real platform metrics on open
   const fetchMetrics = useCallback(async () => {
@@ -250,8 +251,37 @@ const NavigationDrawer: React.FC<NavigationDrawerProps> = ({
           to { transform: rotate(0deg); }
         }
         @keyframes cyberGlowPulse {
-          0%, 100% { opacity: 0.5; filter: drop-shadow(0 0 6px currentColor); }
-          50% { opacity: 1; filter: drop-shadow(0 0 14px currentColor); }
+          0%, 100% { opacity: 0.72; }
+          50% { opacity: 1; }
+        }
+        @keyframes cyberEkgDraw {
+          0% { stroke-dashoffset: 160; opacity: 0.35; }
+          45% { stroke-dashoffset: 0; opacity: 1; }
+          75% { stroke-dashoffset: 0; opacity: 1; }
+          100% { stroke-dashoffset: -160; opacity: 0.35; }
+        }
+        @keyframes cyberLightSweep {
+          0% { transform: translateX(-120%); opacity: 0; }
+          18% { opacity: 0.95; }
+          82% { opacity: 0.95; }
+          100% { transform: translateX(360%); opacity: 0; }
+        }
+        @keyframes cyberPacketTravel {
+          0% { transform: translateX(-20px); opacity: 0; }
+          10% { opacity: 1; }
+          90% { opacity: 1; }
+          100% { transform: translateX(calc(100vw + 20px)); opacity: 0; }
+        }
+        @keyframes cyberWaveFlow {
+          0% { stroke-dashoffset: 260; }
+          100% { stroke-dashoffset: 0; }
+        }
+        @keyframes cyberBorderSweep {
+          0% { transform: translateX(-100%); }
+          100% { transform: translateX(220%); }
+        }
+        @media (prefers-reduced-motion: reduce) {
+          .nd-motion { animation: none !important; transition: none !important; }
         }
       `}</style>
 
@@ -271,12 +301,22 @@ const NavigationDrawer: React.FC<NavigationDrawerProps> = ({
         }}
       />
       <div
-        className="absolute left-0 right-0 h-24 pointer-events-none opacity-[0.07] bg-gradient-to-b from-transparent via-cyan-400 to-transparent"
+        className="nd-motion absolute left-0 right-0 h-24 pointer-events-none opacity-[0.07] bg-gradient-to-b from-transparent via-cyan-400 to-transparent"
         style={{ animation: 'cyberScanline 7s linear infinite' }}
       />
 
       {/* TOP HEADER BAR */}
-      <div className="relative z-10 flex items-center justify-between px-5 py-3 border-b border-cyan-500/25 bg-[#050b12]/90 backdrop-blur-md">
+      <div className="relative z-10 flex items-center justify-between px-5 py-3 border-b border-cyan-500/25 bg-[#050b12]/90 backdrop-blur-md overflow-hidden">
+        {/* Bottom electric light-sweep */}
+        <div
+          className="pointer-events-none absolute inset-x-0 bottom-0 h-[1.5px] overflow-hidden"
+          aria-hidden="true"
+        >
+          <span
+            className="nd-motion block h-full w-1/3 bg-gradient-to-r from-transparent via-cyan-300/95 to-transparent"
+            style={{ animation: 'cyberLightSweep 4.8s ease-in-out infinite' }}
+          />
+        </div>
         {/* Left: Core Title + Telemetry */}
         <div className="flex items-center gap-3.5">
           <div className="relative p-2.5 rounded-lg bg-cyan-500/10 border border-cyan-400/50 shadow-[0_0_18px_rgba(0,240,255,0.28)]">
@@ -303,12 +343,27 @@ const NavigationDrawer: React.FC<NavigationDrawerProps> = ({
         {/* Center: Live EKG Waveform + Micro Telemetry */}
         <div className="hidden lg:flex items-center gap-4 px-4 py-1.5 rounded-lg bg-black/40 border border-emerald-500/20">
           <svg width="110" height="28" viewBox="0 0 110 28" className="overflow-visible">
+            {/* Faint oscilloscope persistence trail */}
             <polyline
               fill="none"
-              stroke="#00ff88"
-              strokeWidth="1.6"
+              stroke="rgba(0,255,136,0.2)"
+              strokeWidth="1.2"
               points="0,14 14,14 22,5 28,23 36,10 42,18 48,14 66,14 74,4 80,24 88,12 96,14 110,14"
-              style={{ filter: 'drop-shadow(0 0 5px #00ff88)' }}
+            />
+            {/* Live animated EKG pulse trace */}
+            <polyline
+              className="nd-motion"
+              fill="none"
+              stroke="#00ff88"
+              strokeWidth="1.75"
+              strokeLinecap="round"
+              strokeLinejoin="round"
+              strokeDasharray="160"
+              points="0,14 14,14 22,5 28,23 36,10 42,18 48,14 66,14 74,4 80,24 88,12 96,14 110,14"
+              style={{
+                filter: 'drop-shadow(0 0 5px #00ff88)',
+                animation: 'cyberEkgDraw 2.6s ease-in-out infinite',
+              }}
             />
           </svg>
           <div className="text-[8px] leading-tight text-cyan-400/60 uppercase tracking-widest border-l border-cyan-500/20 pl-3">
@@ -343,16 +398,40 @@ const NavigationDrawer: React.FC<NavigationDrawerProps> = ({
 
       {/* HERO BANNER — MICKEY NEURAL LINK STRIP */}
       <div className="relative z-10 px-5 pt-4 pb-2">
-        <div className="relative rounded-xl p-[1px] bg-gradient-to-r from-cyan-500/60 via-violet-500/50 to-emerald-500/60 shadow-[0_0_28px_rgba(0,240,255,0.12)]">
+        <div className="relative rounded-xl p-[1px] bg-gradient-to-r from-cyan-500/50 via-violet-500/45 to-emerald-500/50 shadow-[0_0_28px_rgba(0,240,255,0.12)] overflow-hidden">
+          {/* Animated border shimmer sweep */}
+          <div
+            className="nd-motion pointer-events-none absolute inset-y-0 left-0 w-1/2 bg-gradient-to-r from-transparent via-cyan-200/90 to-transparent opacity-80"
+            style={{ animation: 'cyberBorderSweep 4.2s ease-in-out infinite' }}
+            aria-hidden="true"
+          />
+          <div
+            className="nd-motion pointer-events-none absolute inset-y-0 left-0 w-1/3 bg-gradient-to-r from-transparent via-emerald-300/80 to-transparent opacity-70"
+            style={{ animation: 'cyberBorderSweep 5.6s ease-in-out 2.1s infinite' }}
+            aria-hidden="true"
+          />
           <div className="relative rounded-[11px] px-5 py-3.5 bg-gradient-to-r from-[#0b1020] via-[#09121e] to-[#061816] flex items-center justify-between overflow-hidden">
-            {/* Subtle horizontal circuit trace */}
-            <div className="absolute inset-x-0 top-1/2 h-[1px] bg-gradient-to-r from-transparent via-cyan-400/15 to-transparent pointer-events-none" />
+            {/* Horizontal circuit trace with live traveling data packets */}
+            <div className="absolute inset-x-0 top-1/2 -translate-y-1/2 h-[1px] bg-gradient-to-r from-transparent via-cyan-400/25 to-transparent pointer-events-none" aria-hidden="true">
+              <span
+                className="nd-motion absolute top-1/2 left-0 -translate-y-1/2 w-10 h-[2px] rounded-full bg-gradient-to-r from-transparent via-cyan-300 to-white shadow-[0_0_8px_#00f0ff]"
+                style={{ animation: 'cyberPacketTravel 3.6s linear infinite' }}
+              />
+              <span
+                className="nd-motion absolute top-1/2 left-0 -translate-y-1/2 w-7 h-[2px] rounded-full bg-gradient-to-r from-transparent via-emerald-300 to-white shadow-[0_0_8px_#00ff88]"
+                style={{ animation: 'cyberPacketTravel 4.8s linear 1.4s infinite' }}
+              />
+              <span
+                className="nd-motion absolute top-1/2 left-0 -translate-y-1/2 w-6 h-[2px] rounded-full bg-gradient-to-r from-transparent via-violet-300 to-white shadow-[0_0_8px_#a855f7]"
+                style={{ animation: 'cyberPacketTravel 5.4s linear 2.7s infinite' }}
+              />
+            </div>
 
             <div className="relative flex items-center gap-4">
               <div className="relative flex items-center justify-center w-12 h-12 rounded-full bg-violet-500/15 border border-violet-400/50 shadow-[0_0_22px_rgba(168,85,247,0.45)]">
                 <span className="text-2xl drop-shadow-[0_0_10px_rgba(0,240,255,0.65)]">{agentIcon}</span>
                 <span
-                  className="absolute inset-0 rounded-full border border-dashed border-cyan-300/50"
+                  className="nd-motion absolute inset-0 rounded-full border border-dashed border-cyan-300/55"
                   style={{ animation: 'cyberSpinSlow 14s linear infinite' }}
                 />
               </div>
@@ -378,7 +457,7 @@ const NavigationDrawer: React.FC<NavigationDrawerProps> = ({
                 {[0.5, 0.9, 0.6, 1, 0.4, 0.85, 0.65, 1, 0.55, 0.75, 0.35, 0.8].map((peak, i) => (
                   <span
                     key={i}
-                    className="w-[2.5px] rounded-full bg-gradient-to-t from-cyan-400 to-emerald-300 origin-center"
+                    className="nd-motion w-[2.5px] rounded-full bg-gradient-to-t from-cyan-400 to-emerald-300 origin-center"
                     style={{
                       height: `${Math.round(peak * 24)}px`,
                       animation: `cyberEqPulse ${0.8 + (i % 4) * 0.22}s ease-in-out infinite`,
@@ -388,9 +467,9 @@ const NavigationDrawer: React.FC<NavigationDrawerProps> = ({
                   />
                 ))}
               </div>
-              <div className="flex items-center gap-2 px-3 py-1 rounded-full bg-black/50 border border-emerald-500/30">
-                <span className={`w-2 h-2 rounded-full ${isLive ? 'bg-emerald-400 shadow-[0_0_10px_#00ff88]' : 'bg-amber-400 shadow-[0_0_10px_#ffaa00]'} animate-pulse`} />
-                <span className={`text-[10px] font-bold tracking-widest ${isLive ? 'text-emerald-300' : 'text-amber-300'}`}>
+              <div className="flex items-center gap-2 px-3 py-1 rounded-full bg-black/55 border border-emerald-500/35">
+                <span className={`nd-motion w-2 h-2 rounded-full ${isLive ? 'bg-emerald-400 shadow-[0_0_10px_#00ff88]' : 'bg-amber-400 shadow-[0_0_10px_#ffaa00]'} animate-pulse`} />
+                <span className={`nd-motion text-[10px] font-bold tracking-widest animate-pulse ${isLive ? 'text-emerald-300' : 'text-amber-300'}`}>
                   {isLive ? 'LIVE // NEURAL LINK ESTABLISHED' : 'SIM // STANDBY LINK'}
                 </span>
               </div>
@@ -416,6 +495,12 @@ const NavigationDrawer: React.FC<NavigationDrawerProps> = ({
         <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
           {/* 1. MESSAGES SENT */}
           <div className="relative bg-[#070f18]/85 border border-cyan-500/35 rounded-xl p-4 shadow-[inset_0_0_24px_rgba(0,240,255,0.06)] hover:border-cyan-400/70 transition-all overflow-hidden">
+            <div className="pointer-events-none absolute top-0 inset-x-0 h-[1.5px] overflow-hidden" aria-hidden="true">
+              <span
+                className="nd-motion block h-full w-1/3 bg-gradient-to-r from-transparent via-cyan-300/90 to-transparent"
+                style={{ animation: 'cyberLightSweep 4.6s ease-in-out infinite' }}
+              />
+            </div>
             <span className="absolute top-0 left-0 w-3 h-3 border-t-2 border-l-2 border-cyan-400" />
             <span className="absolute top-0 right-0 w-3 h-3 border-t-2 border-r-2 border-cyan-400" />
             <span className="absolute bottom-0 left-0 w-3 h-3 border-b-2 border-l-2 border-cyan-400" />
@@ -430,17 +515,28 @@ const NavigationDrawer: React.FC<NavigationDrawerProps> = ({
 
             <div className="relative h-28 flex items-center justify-center">
               <svg className="w-24 h-24 transform -rotate-90" viewBox="0 0 100 100">
-                <circle cx="50" cy="50" r="42" fill="none" stroke="rgba(0,240,255,0.12)" strokeWidth="2" strokeDasharray="3 4" />
+                <circle
+                  className="nd-motion"
+                  cx="50" cy="50" r="42" fill="none" stroke="rgba(0,240,255,0.28)" strokeWidth="2" strokeDasharray="3 4"
+                  style={{ transformOrigin: '50% 50%', animation: 'cyberSpinSlow 22s linear infinite' }}
+                />
                 <circle cx="50" cy="50" r="35" fill="none" stroke="#102233" strokeWidth="7" />
                 <circle
+                  className="nd-motion"
                   cx="50" cy="50" r="35" fill="none" stroke="#00f0ff" strokeWidth="7"
                   strokeDasharray={`${Math.min((userStats.userMessageCount / Math.max(userStats.totalMessages, 1)) * 220, 220)} 220`}
                   strokeLinecap="round"
-                  style={{ filter: 'drop-shadow(0 0 8px #00f0ff)' }}
+                  style={{
+                    filter: 'drop-shadow(0 0 8px #00f0ff)',
+                    animation: 'cyberGlowPulse 3.2s ease-in-out infinite',
+                  }}
                 />
               </svg>
               <div className="absolute text-center">
-                <div className="text-xl font-bold text-cyan-300 drop-shadow-[0_0_8px_rgba(0,240,255,0.6)]">
+                <div
+                  className="nd-motion text-xl font-bold text-cyan-300 drop-shadow-[0_0_8px_rgba(0,240,255,0.65)]"
+                  style={{ animation: 'cyberGlowPulse 3.2s ease-in-out infinite' }}
+                >
                   {userStats.userMessageCount}
                 </div>
                 <div className="text-[8px] text-cyan-200/50 uppercase tracking-widest">YOU</div>
@@ -455,6 +551,12 @@ const NavigationDrawer: React.FC<NavigationDrawerProps> = ({
 
           {/* 2. WORDS GENERATED */}
           <div className="relative bg-[#070f18]/85 border border-emerald-500/35 rounded-xl p-4 shadow-[inset_0_0_24px_rgba(0,255,136,0.06)] hover:border-emerald-400/70 transition-all overflow-hidden">
+            <div className="pointer-events-none absolute top-0 inset-x-0 h-[1.5px] overflow-hidden" aria-hidden="true">
+              <span
+                className="nd-motion block h-full w-1/3 bg-gradient-to-r from-transparent via-emerald-300/90 to-transparent"
+                style={{ animation: 'cyberLightSweep 4.6s ease-in-out 0.9s infinite' }}
+              />
+            </div>
             <span className="absolute top-0 left-0 w-3 h-3 border-t-2 border-l-2 border-emerald-400" />
             <span className="absolute top-0 right-0 w-3 h-3 border-t-2 border-r-2 border-emerald-400" />
             <span className="absolute bottom-0 left-0 w-3 h-3 border-b-2 border-l-2 border-emerald-400" />
@@ -470,19 +572,27 @@ const NavigationDrawer: React.FC<NavigationDrawerProps> = ({
             <div className="relative h-28 flex items-center justify-center">
               <svg className="w-24 h-24 transform -rotate-90" viewBox="0 0 100 100">
                 <circle
+                  className="nd-motion"
                   cx="50" cy="50" r="42" fill="none" stroke="rgba(0,255,136,0.3)" strokeWidth="2.5" strokeDasharray="2 5"
                   style={{ transformOrigin: '50% 50%', animation: 'cyberSpinSlow 24s linear infinite' }}
                 />
                 <circle cx="50" cy="50" r="35" fill="none" stroke="#0e261d" strokeWidth="7" />
                 <circle
+                  className="nd-motion"
                   cx="50" cy="50" r="35" fill="none" stroke="#00ff88" strokeWidth="7"
                   strokeDasharray={`${Math.min((userStats.wordsGenerated / Math.max(userStats.wordsGenerated + userStats.userWords, 1)) * 220, 220)} 220`}
                   strokeLinecap="round"
-                  style={{ filter: 'drop-shadow(0 0 9px #00ff88)' }}
+                  style={{
+                    filter: 'drop-shadow(0 0 9px #00ff88)',
+                    animation: 'cyberGlowPulse 3.4s ease-in-out 0.5s infinite',
+                  }}
                 />
               </svg>
               <div className="absolute text-center">
-                <div className="text-xl font-bold text-emerald-300 drop-shadow-[0_0_8px_rgba(0,255,136,0.6)]">
+                <div
+                  className="nd-motion text-xl font-bold text-emerald-300 drop-shadow-[0_0_8px_rgba(0,255,136,0.65)]"
+                  style={{ animation: 'cyberGlowPulse 3.4s ease-in-out 0.5s infinite' }}
+                >
                   {userStats.wordsGenerated > 999 ? `${(userStats.wordsGenerated / 1000).toFixed(1)}K` : userStats.wordsGenerated}
                 </div>
                 <div className="text-[8px] text-emerald-200/50 uppercase tracking-widest">WORDS</div>
@@ -497,6 +607,12 @@ const NavigationDrawer: React.FC<NavigationDrawerProps> = ({
 
           {/* 3. AVG LATENCY */}
           <div className="relative bg-[#070f18]/85 border border-amber-500/35 rounded-xl p-4 shadow-[inset_0_0_24px_rgba(255,170,0,0.06)] hover:border-amber-400/70 transition-all overflow-hidden">
+            <div className="pointer-events-none absolute top-0 inset-x-0 h-[1.5px] overflow-hidden" aria-hidden="true">
+              <span
+                className="nd-motion block h-full w-1/3 bg-gradient-to-r from-transparent via-amber-300/90 to-transparent"
+                style={{ animation: 'cyberLightSweep 4.6s ease-in-out 1.8s infinite' }}
+              />
+            </div>
             <span className="absolute top-0 left-0 w-3 h-3 border-t-2 border-l-2 border-amber-400" />
             <span className="absolute top-0 right-0 w-3 h-3 border-t-2 border-r-2 border-amber-400" />
             <span className="absolute bottom-0 left-0 w-3 h-3 border-b-2 border-l-2 border-amber-400" />
@@ -511,17 +627,28 @@ const NavigationDrawer: React.FC<NavigationDrawerProps> = ({
 
             <div className="relative h-28 flex items-center justify-center">
               <svg className="w-24 h-24 transform -rotate-90" viewBox="0 0 100 100">
-                <circle cx="50" cy="50" r="42" fill="none" stroke="rgba(255,170,0,0.22)" strokeWidth="2" strokeDasharray="6 4" />
+                <circle
+                  className="nd-motion"
+                  cx="50" cy="50" r="42" fill="none" stroke="rgba(255,170,0,0.3)" strokeWidth="2" strokeDasharray="6 4"
+                  style={{ transformOrigin: '50% 50%', animation: 'cyberSpinReverse 20s linear infinite' }}
+                />
                 <circle cx="50" cy="50" r="35" fill="none" stroke="#261c0a" strokeWidth="7" />
                 <circle
+                  className="nd-motion"
                   cx="50" cy="50" r="35" fill="none" stroke="#ffaa00" strokeWidth="7"
                   strokeDasharray={`${Math.min(((stats.avgLatency || 12) / 500) * 220, 220)} 220`}
                   strokeLinecap="round"
-                  style={{ filter: 'drop-shadow(0 0 8px #ffaa00)' }}
+                  style={{
+                    filter: 'drop-shadow(0 0 8px #ffaa00)',
+                    animation: 'cyberGlowPulse 3s ease-in-out 1s infinite',
+                  }}
                 />
               </svg>
               <div className="absolute text-center">
-                <div className="text-xl font-bold text-amber-300 drop-shadow-[0_0_8px_rgba(255,170,0,0.6)]">
+                <div
+                  className="nd-motion text-xl font-bold text-amber-300 drop-shadow-[0_0_8px_rgba(255,170,0,0.65)]"
+                  style={{ animation: 'cyberGlowPulse 3s ease-in-out 1s infinite' }}
+                >
                   {stats.avgLatency ? `${stats.avgLatency}` : '...'}
                 </div>
                 <div className="text-[8px] text-amber-200/50 uppercase tracking-widest">MS</div>
@@ -536,6 +663,12 @@ const NavigationDrawer: React.FC<NavigationDrawerProps> = ({
 
           {/* 4. SESSION TIME */}
           <div className="relative bg-[#070f18]/85 border border-violet-500/35 rounded-xl p-4 shadow-[inset_0_0_24px_rgba(168,85,247,0.08)] hover:border-violet-400/70 transition-all overflow-hidden">
+            <div className="pointer-events-none absolute top-0 inset-x-0 h-[1.5px] overflow-hidden" aria-hidden="true">
+              <span
+                className="nd-motion block h-full w-1/3 bg-gradient-to-r from-transparent via-violet-300/90 to-transparent"
+                style={{ animation: 'cyberLightSweep 4.6s ease-in-out 2.7s infinite' }}
+              />
+            </div>
             <span className="absolute top-0 left-0 w-3 h-3 border-t-2 border-l-2 border-cyan-400" />
             <span className="absolute top-0 right-0 w-3 h-3 border-t-2 border-r-2 border-violet-400" />
             <span className="absolute bottom-0 left-0 w-3 h-3 border-b-2 border-l-2 border-violet-400" />
@@ -557,19 +690,27 @@ const NavigationDrawer: React.FC<NavigationDrawerProps> = ({
                   </linearGradient>
                 </defs>
                 <circle
+                  className="nd-motion"
                   cx="50" cy="50" r="42" fill="none" stroke="rgba(168,85,247,0.35)" strokeWidth="2" strokeDasharray="4 4"
                   style={{ transformOrigin: '50% 50%', animation: 'cyberSpinReverse 18s linear infinite' }}
                 />
                 <circle cx="50" cy="50" r="35" fill="none" stroke="#18122b" strokeWidth="7" />
                 <circle
+                  className="nd-motion"
                   cx="50" cy="50" r="35" fill="none" stroke="url(#sessionGrad)" strokeWidth="7"
                   strokeDasharray={`${Math.min(((userStats.durationMinutes || 1) / 60) * 220, 220)} 220`}
                   strokeLinecap="round"
-                  style={{ filter: 'drop-shadow(0 0 8px #a855f7)' }}
+                  style={{
+                    filter: 'drop-shadow(0 0 8px #a855f7)',
+                    animation: 'cyberGlowPulse 3.6s ease-in-out 1.4s infinite',
+                  }}
                 />
               </svg>
               <div className="absolute text-center">
-                <div className="text-xl font-bold text-cyan-200 drop-shadow-[0_0_8px_rgba(168,85,247,0.65)]">
+                <div
+                  className="nd-motion text-xl font-bold text-cyan-200 drop-shadow-[0_0_8px_rgba(168,85,247,0.65)]"
+                  style={{ animation: 'cyberGlowPulse 3.6s ease-in-out 1.4s infinite' }}
+                >
                   {userStats.durationMinutes}m
                 </div>
                 <div className="text-[8px] text-violet-300/70 uppercase tracking-widest">{userStats.durationSeconds}s</div>
@@ -625,34 +766,85 @@ const NavigationDrawer: React.FC<NavigationDrawerProps> = ({
               </defs>
               {waveAreaPath && <path d={waveAreaPath} fill="url(#cyberWaveFill)" />}
               {wavePath && (
-                <path
-                  d={wavePath}
-                  fill="none"
-                  stroke="#00f0ff"
-                  strokeWidth="2"
-                  style={{ filter: 'drop-shadow(0 0 6px #00f0ff)' }}
-                />
+                <>
+                  <path
+                    d={wavePath}
+                    fill="none"
+                    stroke="rgba(0,240,255,0.55)"
+                    strokeWidth="2"
+                    style={{ filter: 'drop-shadow(0 0 5px #00f0ff)' }}
+                  />
+                  {/* Live flowing telemetry shimmer */}
+                  <path
+                    className="nd-motion"
+                    d={wavePath}
+                    fill="none"
+                    stroke="#7fffe0"
+                    strokeWidth="2.4"
+                    strokeLinecap="round"
+                    strokeDasharray="65 195"
+                    style={{
+                      filter: 'drop-shadow(0 0 8px #00ff88)',
+                      animation: 'cyberWaveFlow 3.4s linear infinite',
+                    }}
+                  />
+                </>
               )}
             </svg>
 
             {/* Vertical Neon Gradient Bars */}
             <div className="relative z-0 h-full flex items-end gap-[3px]">
-              {chartBars.map((bar, i) => (
-                <div
-                  key={i}
-                  title={`Slot ${i + 1}: ${bar.count} msg`}
-                  className={`flex-1 rounded-t-sm transition-all duration-300 ${
-                    bar.isFailed
-                      ? 'bg-gradient-to-t from-red-700/70 to-red-400'
-                      : 'bg-gradient-to-t from-cyan-500/35 via-cyan-400/55 to-emerald-300 hover:brightness-125'
-                  }`}
-                  style={{
-                    height: `${bar.height}%`,
-                    boxShadow: bar.count > 0 ? '0 0 10px rgba(0,255,136,0.45)' : 'none',
-                  }}
-                />
-              ))}
+              {chartBars.map((bar, i) => {
+                const isHovered = hoveredBar === i;
+                return (
+                  <div
+                    key={i}
+                    onMouseEnter={() => setHoveredBar(i)}
+                    onMouseLeave={() => setHoveredBar(null)}
+                    title={`Slot ${i + 1}: ${bar.count} msg`}
+                    className="relative flex-1 h-full flex items-end cursor-crosshair"
+                  >
+                    <div
+                      className={`w-full rounded-t-sm transition-all duration-200 ${
+                        bar.isFailed
+                          ? 'bg-gradient-to-t from-red-700/70 to-red-400'
+                          : isHovered
+                          ? 'bg-gradient-to-t from-cyan-400/75 via-emerald-300 to-white brightness-125'
+                          : 'bg-gradient-to-t from-cyan-500/35 via-cyan-400/55 to-emerald-300'
+                      }`}
+                      style={{
+                        height: `${bar.height}%`,
+                        boxShadow: isHovered
+                          ? '0 0 14px rgba(0,255,136,0.85), 0 0 6px rgba(0,240,255,0.75)'
+                          : bar.count > 0
+                          ? '0 0 10px rgba(0,255,136,0.45)'
+                          : 'none',
+                      }}
+                    />
+                  </div>
+                );
+              })}
             </div>
+
+            {/* Crisp Floating HUD Tooltip (above wave & bars) */}
+            {hoveredBar !== null && chartBars[hoveredBar] && (
+              <div
+                className="pointer-events-none absolute -top-6 z-30 whitespace-nowrap rounded px-1.5 py-0.5 bg-[#040a12]/95 border border-cyan-400/75 text-[9px] text-cyan-200 shadow-[0_0_12px_rgba(0,240,255,0.45)]"
+                style={{
+                  left: `${((hoveredBar + 0.5) / chartBars.length) * 100}%`,
+                  transform:
+                    hoveredBar < 5
+                      ? 'translateX(0%)'
+                      : hoveredBar > chartBars.length - 6
+                      ? 'translateX(-100%)'
+                      : 'translateX(-50%)',
+                }}
+              >
+                <span className="text-emerald-300 font-bold">{chartBars[hoveredBar].count}</span> msg
+                <span className="text-cyan-500/60 mx-1">·</span>
+                <span className="text-cyan-300/80">S{String(hoveredBar + 1).padStart(2, '0')}</span>
+              </div>
+            )}
           </div>
 
           <div className="flex justify-between mt-2 text-[9px] text-cyan-400/60 tracking-widest border-t border-cyan-500/15 pt-1.5">
@@ -691,9 +883,19 @@ const NavigationDrawer: React.FC<NavigationDrawerProps> = ({
       </div>
 
       {/* BOTTOM STATUS FOOTER BAR */}
-      <div className="relative z-10 px-5 py-3 bg-[#04080e]/95 flex flex-wrap gap-2 justify-between items-center border-t border-cyan-500/25">
+      <div className="relative z-10 px-5 py-3 bg-[#04080e]/95 flex flex-wrap gap-2 justify-between items-center border-t border-cyan-500/25 overflow-hidden">
+        {/* Moving electric pulse along top hairline */}
+        <div
+          className="pointer-events-none absolute inset-x-0 top-0 h-[1.5px] overflow-hidden"
+          aria-hidden="true"
+        >
+          <span
+            className="nd-motion block h-full w-1/3 bg-gradient-to-r from-transparent via-emerald-300/90 to-transparent"
+            style={{ animation: 'cyberLightSweep 5.2s linear infinite' }}
+          />
+        </div>
         <div className="flex items-center gap-3">
-          <Activity size={14} className="text-emerald-400 animate-pulse" />
+          <Activity size={14} className="nd-motion text-emerald-400 animate-pulse" />
           <span className="text-[10px] text-cyan-200/80 uppercase tracking-[0.2em]">
             MY_MICKEY_AI: <span className="text-emerald-300">{displayId}</span>{' '}
             <span className="text-cyan-500/40 hidden sm:inline">//</span>{' '}
@@ -702,13 +904,14 @@ const NavigationDrawer: React.FC<NavigationDrawerProps> = ({
         </div>
 
         <div className="flex items-center gap-4">
-          <div className="flex gap-1 items-end">
-            {[...Array(10)].map((_, i) => (
+          <div className="flex gap-1 items-end h-4">
+            {[0.55, 0.9, 0.65, 1, 0.5, 0.85, 0.7, 0.4, 0.3, 0.25].map((peak, i) => (
               <div
                 key={i}
-                className={`w-1 rounded-sm ${i < 7 ? 'bg-gradient-to-t from-cyan-500 to-emerald-300' : 'bg-cyan-950'} animate-pulse`}
+                className={`nd-motion w-1 rounded-sm origin-bottom ${i < 7 ? 'bg-gradient-to-t from-cyan-500 to-emerald-300' : 'bg-cyan-950/90'}`}
                 style={{
-                  height: `${8 + (i % 3) * 4}px`,
+                  height: `${Math.round(peak * 15)}px`,
+                  animation: i < 7 ? `cyberEqPulse ${0.85 + (i % 3) * 0.22}s ease-in-out infinite` : undefined,
                   animationDelay: `${i * 90}ms`,
                   boxShadow: i < 7 ? '0 0 6px rgba(0,255,136,0.45)' : 'none',
                 }}
