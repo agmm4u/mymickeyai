@@ -40,6 +40,17 @@ interface StoredFile {
   etag: string;
 }
 
+interface StoredMemoryRecord {
+  userProfile: Record<string, unknown>;
+  memories: Array<{ id: string; type: string; content: string; importance: number; createdAt: string }>;
+  memoryEnabled: boolean;
+}
+
+interface StoredFeedbackRecord {
+  liked: string[];
+  disliked: string[];
+}
+
 interface SessionBrainState {
   sessions: Map<string, StoredChatSession>;
   artifacts: Map<string, Record<string, unknown>>;
@@ -56,6 +67,9 @@ interface ApiMetric {
 interface MemoryStore {
   brains: Map<string, SessionBrainState>;
   files: Map<string, StoredFile>;
+  feedback: Map<string, StoredFeedbackRecord>;
+  agentMemory: Map<string, StoredMemoryRecord>;
+  studioStats: Map<string, Record<string, unknown>>;
   metrics: ApiMetric[];
 }
 
@@ -63,9 +77,18 @@ const globalForStore = globalThis as unknown as { __mymickeyMemoryStore?: Memory
 const memoryStore: MemoryStore = globalForStore.__mymickeyMemoryStore ?? {
   brains: new Map(),
   files: new Map(),
+  feedback: new Map(),
+  agentMemory: new Map(),
+  studioStats: new Map(),
   metrics: [],
 };
 globalForStore.__mymickeyMemoryStore = memoryStore;
+// Ensure newly added maps exist across hot reloads
+memoryStore.feedback ??= new Map();
+memoryStore.agentMemory ??= new Map();
+memoryStore.studioStats ??= new Map();
+
+const SERVER_STARTED_AT = Date.now();
 
 function getBrainState(identityId: string): SessionBrainState {
   let brain = memoryStore.brains.get(identityId);
@@ -74,6 +97,25 @@ function getBrainState(identityId: string): SessionBrainState {
     memoryStore.brains.set(identityId, brain);
   }
   return brain;
+}
+
+function getFeedbackRecord(userId: string): StoredFeedbackRecord {
+  let record = memoryStore.feedback.get(userId);
+  if (!record) {
+    record = { liked: [], disliked: [] };
+    memoryStore.feedback.set(userId, record);
+  }
+  return record;
+}
+
+function getMemoryRecord(userId: string, agentId: string): StoredMemoryRecord {
+  const key = `${userId}:${agentId}`;
+  let record = memoryStore.agentMemory.get(key);
+  if (!record) {
+    record = { userProfile: {}, memories: [], memoryEnabled: true };
+    memoryStore.agentMemory.set(key, record);
+  }
+  return record;
 }
 
 function json(data: unknown, status = 200, headers?: HeadersInit): Response {
@@ -179,88 +221,84 @@ function textStreamResponse(text: string, streamField: 'token' | 'delta', provid
   });
 }
 
+async function callGeminiChat(
+  apiKey: string,
+  messages: AiMessage[],
+  options: { model?: string; temperature?: number; maxTokens?: number },
+): Promise<{ provider: 'gemini'; text: string } | null> {
+  const model = options.model && options.model.startsWith('gemini') ? options.model : 'gemini-2.5-flash';
+  const system = messages.filter(m => m.role === 'system').map(m => m.content).join('\n');
+  const contents = messages
+    .filter(m => m.role !== 'system')
+    .map(m => ({ role: m.role === 'assistant' ? 'model' : 'user', parts: [{ text: m.content }] }));
+  const body: Record<string, unknown> = {
+    contents,
+    generationConfig: {
+      temperature: options.temperature ?? 0.7,
+      maxOutputTokens: options.maxTokens ?? 2048,
+    },
+  };
+  if (system) body.system_instruction = { parts: [{ text: system }] };
+  const response = await fetch(
+    `https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(model)}:generateContent`,
+    {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json', 'x-goog-api-key': apiKey },
+      body: JSON.stringify(body),
+    },
+  );
+  if (!response.ok) return null;
+  const data = (await response.json()) as any;
+  const text = data.candidates?.[0]?.content?.parts?.map((part: any) => part.text || '').join('') || '';
+  return text ? { provider: 'gemini', text } : null;
+}
+
+async function callOpenAiChat(
+  apiKey: string,
+  messages: AiMessage[],
+  options: { model?: string; temperature?: number; maxTokens?: number },
+): Promise<{ provider: 'openai'; text: string } | null> {
+  const model =
+    options.model && (options.model.startsWith('gpt-') || options.model.startsWith('o'))
+      ? options.model
+      : 'gpt-4o-mini';
+  const response = await fetch('https://api.openai.com/v1/chat/completions', {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${apiKey}` },
+    body: JSON.stringify({
+      model,
+      messages,
+      temperature: options.temperature ?? 0.7,
+      max_tokens: options.maxTokens ?? 2048,
+    }),
+  });
+  if (!response.ok) return null;
+  const data = (await response.json()) as any;
+  const text = data.choices?.[0]?.message?.content || '';
+  return text ? { provider: 'openai', text } : null;
+}
+
 async function callUpstreamChat(
   messages: AiMessage[],
   options: { provider?: string; model?: string; temperature?: number; maxTokens?: number },
-): Promise<{ provider: string; text: string } | null> {
+): Promise<{ provider: 'gemini' | 'openai'; text: string } | null> {
   const requested = String(options.provider || '').toLowerCase().trim();
   const geminiKey = process.env.GEMINI_API_KEY;
   const openaiKey = process.env.OPENAI_API_KEY;
-  const anthropicKey = process.env.ANTHROPIC_API_KEY;
 
-  if ((requested === 'gemini' || requested === 'google' || (!openaiKey && !anthropicKey)) && geminiKey) {
-    const model = options.model && !options.model.startsWith('@cf/') ? options.model : 'gemini-2.5-flash';
-    const system = messages.filter(m => m.role === 'system').map(m => m.content).join('\n');
-    const contents = messages
-      .filter(m => m.role !== 'system')
-      .map(m => ({ role: m.role === 'assistant' ? 'model' : 'user', parts: [{ text: m.content }] }));
-    const body: Record<string, unknown> = {
-      contents,
-      generationConfig: {
-        temperature: options.temperature ?? 0.7,
-        maxOutputTokens: options.maxTokens ?? 2048,
-      },
-    };
-    if (system) body.system_instruction = { parts: [{ text: system }] };
-    const response = await fetch(
-      `https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(model)}:generateContent`,
-      {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json', 'x-goog-api-key': geminiKey },
-        body: JSON.stringify(body),
-      },
-    );
-    if (response.ok) {
-      const data = await response.json() as any;
-      const text = data.candidates?.[0]?.content?.parts?.map((part: any) => part.text || '').join('') || '';
-      if (text) return { provider: 'gemini', text };
+  const order: Array<'gemini' | 'openai'> =
+    requested === 'gemini' || requested === 'google' ? ['gemini', 'openai'] : ['openai', 'gemini'];
+
+  for (const provider of order) {
+    if (provider === 'gemini' && geminiKey) {
+      const result = await callGeminiChat(geminiKey, messages, options);
+      if (result) return result;
+    }
+    if (provider === 'openai' && openaiKey) {
+      const result = await callOpenAiChat(openaiKey, messages, options);
+      if (result) return result;
     }
   }
-
-  if ((requested === 'openai' || !anthropicKey) && openaiKey) {
-    const model = options.model && !options.model.startsWith('@cf/') ? options.model : 'gpt-4o-mini';
-    const response = await fetch('https://api.openai.com/v1/chat/completions', {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${openaiKey}` },
-      body: JSON.stringify({
-        model,
-        messages,
-        temperature: options.temperature ?? 0.7,
-        max_tokens: options.maxTokens ?? 2048,
-      }),
-    });
-    if (response.ok) {
-      const data = await response.json() as any;
-      const text = data.choices?.[0]?.message?.content || '';
-      if (text) return { provider: 'openai', text };
-    }
-  }
-
-  if (anthropicKey) {
-    const model = options.model && !options.model.startsWith('@cf/') ? options.model : 'claude-3-5-haiku-latest';
-    const system = messages.filter(m => m.role === 'system').map(m => m.content).join('\n');
-    const response = await fetch('https://api.anthropic.com/v1/messages', {
-      method: 'POST',
-      headers: {
-        'Content-Type': 'application/json',
-        'x-api-key': anthropicKey,
-        'anthropic-version': '2023-06-01',
-      },
-      body: JSON.stringify({
-        model,
-        system: system || undefined,
-        messages: messages.filter(m => m.role !== 'system'),
-        temperature: options.temperature ?? 0.7,
-        max_tokens: options.maxTokens ?? 2048,
-      }),
-    });
-    if (response.ok) {
-      const data = await response.json() as any;
-      const text = data.content?.map((item: any) => item.text || '').join('') || '';
-      if (text) return { provider: 'anthropic', text };
-    }
-  }
-
   return null;
 }
 
@@ -272,7 +310,7 @@ async function handleChat(request: Request, body: Record<string, any>): Promise<
   const streamField: 'token' | 'delta' = url.pathname === '/api/studio/chat' ? 'delta' : 'token';
   const maxTokens = Math.max(1, Math.min(8192, Math.floor(Number(body.settings?.maxTokens || body.maxTokens) || 2048)));
 
-  let provider = 'local-preview';
+  let provider: 'gemini' | 'openai' | 'local-preview' = 'local-preview';
   let text = '';
 
   try {
@@ -287,12 +325,12 @@ async function handleChat(request: Request, body: Record<string, any>): Promise<
       text = upstream.text;
     }
   } catch (error) {
-    console.warn('[API] Upstream chat request failed, falling back to local preview message:', error);
+    console.warn('[API] Upstream chat request failed:', error);
   }
 
   if (!text) {
     text =
-      'Local preview mode is active. Configure `GEMINI_API_KEY`, `OPENAI_API_KEY`, or `ANTHROPIC_API_KEY` in your server environment to enable live AI responses.';
+      'Local preview mode is active. Set `GEMINI_API_KEY` or `OPENAI_API_KEY` in your server environment to enable live AI responses.';
   }
 
   if (wantsStream) {
@@ -349,6 +387,33 @@ function handleArtifact(
   return json({ success: true, data });
 }
 
+function safeHttpsPreview(rawUrl: string | null): Response {
+  if (!rawUrl) return json({ success: false, error: 'URL is required.' }, 400);
+  try {
+    const parsed = new URL(rawUrl);
+    if ((parsed.protocol !== 'https:' && parsed.protocol !== 'http:') || parsed.username || parsed.password) {
+      return json({ success: false, error: 'Only public HTTP(S) URLs are accepted.' }, 400);
+    }
+    return json({
+      success: true,
+      url: parsed.href,
+      title: parsed.hostname,
+      description: '',
+      image: '',
+      data: {
+        title: parsed.hostname,
+        description: '',
+        image: '',
+        siteName: parsed.hostname,
+        favicon: '',
+        domain: parsed.hostname,
+      },
+    });
+  } catch {
+    return json({ success: false, error: 'A valid URL is required.' }, 400);
+  }
+}
+
 async function handleApi(request: Request, identity: SessionIdentity): Promise<Response> {
   const url = new URL(request.url);
   const path = url.pathname;
@@ -381,12 +446,29 @@ async function handleApi(request: Request, identity: SessionIdentity): Promise<R
   }
 
   if (path === '/api/health' || path === '/api/status') {
+    const since = Date.now() - 24 * 60 * 60 * 1000;
+    const recent = memoryStore.metrics.filter(m => m.createdAt >= since);
+    const totalRequests = recent.length;
+    const errorCount = recent.filter(m => m.status >= 400).length;
+    const avgResponseMs = totalRequests
+      ? Math.round((recent.reduce((sum, m) => sum + m.durationMs, 0) / totalRequests) * 100) / 100
+      : 0;
     const provider = process.env.GEMINI_API_KEY
       ? 'gemini'
       : process.env.OPENAI_API_KEY
         ? 'openai'
-        : 'local-preview';
-    return json({ success: true, status: 'ok', provider });
+        : 'unconfigured';
+    return json({
+      success: true,
+      status: 'ok',
+      provider,
+      uptime: Math.floor((Date.now() - SERVER_STARTED_AT) / 1000),
+      metrics: {
+        avgResponseMs,
+        errorRate: totalRequests ? Math.round((100 * errorCount) / totalRequests * 100) / 100 : 0,
+        totalRequests,
+      },
+    });
   }
 
   if (path === '/api/status/analytics' && request.method === 'GET') {
@@ -408,6 +490,109 @@ async function handleApi(request: Request, identity: SessionIdentity): Promise<R
     });
   }
 
+  // Studio feedback (/api/studio/feedback)
+  if (path === '/api/studio/feedback') {
+    if (request.method === 'GET') {
+      const userId = url.searchParams.get('userId') || identity.id;
+      const record = getFeedbackRecord(userId);
+      return json({ success: true, liked: record.liked, disliked: record.disliked });
+    }
+    if (request.method === 'POST') {
+      const body = await readJson(request);
+      const userId = typeof body.userId === 'string' && body.userId ? body.userId : identity.id;
+      const messageId = typeof body.messageId === 'string' ? body.messageId : '';
+      const type = body.type;
+      if (messageId) {
+        const record = getFeedbackRecord(userId);
+        record.liked = record.liked.filter(id => id !== messageId);
+        record.disliked = record.disliked.filter(id => id !== messageId);
+        if (type === 'like') record.liked.push(messageId);
+        else if (type === 'dislike') record.disliked.push(messageId);
+      }
+      return json({ success: true });
+    }
+    return json({ error: 'Method not allowed' }, 405);
+  }
+
+  // Studio stats (/api/studio/stats and /api/studio/stats/:sessionId)
+  if (path === '/api/studio/stats' && request.method === 'POST') {
+    const body = await readJson(request);
+    if (typeof body.sessionId === 'string' && body.sessionId) {
+      memoryStore.studioStats.set(`${identity.id}:${body.sessionId}`, body);
+    }
+    return json({ success: true });
+  }
+  const studioStatsMatch = path.match(/^\/api\/studio\/stats\/([^/]+)$/);
+  if (studioStatsMatch && request.method === 'GET') {
+    const sessionId = decodeURIComponent(studioStatsMatch[1]);
+    const stats = memoryStore.studioStats.get(`${identity.id}:${sessionId}`);
+    return json({ success: true, stats });
+  }
+
+  // Agent memory (/api/agents/memory/:userId/:agentId[/profile|/learn|/add])
+  const memoryMatch = path.match(/^\/api\/agents\/memory\/([^/]+)\/([^/]+)(?:\/(profile|learn|add))?$/);
+  if (memoryMatch) {
+    const userId = decodeURIComponent(memoryMatch[1]);
+    const agentId = decodeURIComponent(memoryMatch[2]);
+    const action = memoryMatch[3];
+    const record = getMemoryRecord(userId, agentId);
+
+    if (!action && request.method === 'GET') {
+      return json({
+        success: true,
+        data: {
+          userProfile: record.userProfile,
+          memories: record.memories,
+          memoryEnabled: record.memoryEnabled,
+        },
+      });
+    }
+    if (!action && request.method === 'DELETE') {
+      record.memories = [];
+      return json({ success: true });
+    }
+    if (action === 'profile' && request.method === 'POST') {
+      const body = await readJson(request);
+      const updates = body.updates && typeof body.updates === 'object' ? (body.updates as Record<string, unknown>) : {};
+      if (typeof updates._memoryEnabled === 'boolean') {
+        record.memoryEnabled = updates._memoryEnabled;
+      }
+      const profileUpdates = { ...updates };
+      delete profileUpdates._memoryEnabled;
+      copySafeProperties(record.userProfile, profileUpdates);
+      return json({ success: true });
+    }
+    if (action === 'add' && request.method === 'POST') {
+      const body = await readJson(request);
+      if (typeof body.content === 'string' && body.content.trim()) {
+        record.memories.push({
+          id: crypto.randomUUID(),
+          type: typeof body.type === 'string' ? body.type : 'note',
+          content: body.content.trim().slice(0, 2000),
+          importance: typeof body.importance === 'number' ? body.importance : 5,
+          createdAt: new Date().toISOString(),
+        });
+      }
+      return json({ success: true });
+    }
+    if (action === 'learn' && request.method === 'POST') {
+      return json({ success: true });
+    }
+    return json({ error: 'Method not allowed' }, 405);
+  }
+
+  // Link preview endpoints
+  if ((path === '/api/og-preview' || path === '/api/agents/tools/link-preview') && request.method === 'GET') {
+    return safeHttpsPreview(url.searchParams.get('url'));
+  }
+
+  // Support bug report
+  if (path === '/api/support/bug-report' && request.method === 'POST') {
+    const ticketId = crypto.randomUUID();
+    return json({ success: true, ticketId });
+  }
+
+  // AI chat endpoints (Gemini & OpenAI only)
   if (
     path === '/api/agent/chat-stream' ||
     path === '/api/agent/chat' ||
@@ -418,11 +603,67 @@ async function handleApi(request: Request, identity: SessionIdentity): Promise<R
     return handleChat(request, await readJson(request));
   }
 
+  // OpenAI Realtime voice session token
   if (/^\/api\/agent\/[^/]+\/realtime\/token$/.test(path) && request.method === 'POST') {
-    return json(
-      { error: 'Realtime voice is unavailable until OPENAI_API_KEY is configured. Browser speech is available as a fallback.' },
-      503,
-    );
+    const openaiKey = process.env.OPENAI_API_KEY;
+    if (!openaiKey) {
+      return json(
+        { error: 'Realtime voice requires OPENAI_API_KEY. Browser speech is available as a fallback.' },
+        503,
+      );
+    }
+    const body = await readJson(request);
+    const instructions = typeof body.systemPrompt === 'string' ? body.systemPrompt.slice(0, 20_000) : 'You are a helpful conversational assistant.';
+    const upstream = await fetch('https://api.openai.com/v1/realtime/client_secrets', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${openaiKey}` },
+      body: JSON.stringify({
+        session: {
+          type: 'realtime',
+          model: 'gpt-realtime',
+          instructions,
+          audio: { output: { voice: 'alloy' } },
+        },
+      }),
+    });
+    if (!upstream.ok) {
+      return json({ error: `Realtime voice provider returned ${upstream.status}.` }, 502);
+    }
+    const result = (await upstream.json()) as {
+      value?: string;
+      client_secret?: { value?: string };
+      model?: string;
+      session?: { model?: string };
+    };
+    const token = result.value || result.client_secret?.value;
+    if (!token) return json({ error: 'Realtime provider returned no ephemeral token.' }, 502);
+    const model = result.session?.model || result.model || 'gpt-realtime';
+    return json({ token, wsUrl: `wss://api.openai.com/v1/realtime?model=${encodeURIComponent(model)}` });
+  }
+
+  // OpenAI TTS endpoint (falls back to browser speech synthesis when unconfigured)
+  if (path === '/api/tts' && request.method === 'POST') {
+    const openaiKey = process.env.OPENAI_API_KEY;
+    if (!openaiKey) {
+      return json({ error: 'Server text-to-speech requires OPENAI_API_KEY; browser speech synthesis is available.' }, 503);
+    }
+    const body = await readJson(request);
+    const text = typeof body.text === 'string' ? body.text.trim().slice(0, 5000) : '';
+    if (!text) return json({ error: 'Text is required.' }, 400);
+    const upstream = await fetch('https://api.openai.com/v1/audio/speech', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${openaiKey}` },
+      body: JSON.stringify({ model: 'gpt-4o-mini-tts', input: text, voice: 'alloy', response_format: 'mp3' }),
+    });
+    if (!upstream.ok || !upstream.body) {
+      return json({ error: 'Text-to-speech failed.' }, 502);
+    }
+    return new Response(upstream.body, {
+      headers: {
+        'Content-Type': upstream.headers.get('content-type') || 'audio/mpeg',
+        'Cache-Control': 'private, no-store',
+      },
+    });
   }
 
   if (/^\/api\/agent\/[^/]+\/search$/.test(path) && request.method === 'POST') {
@@ -430,29 +671,11 @@ async function handleApi(request: Request, identity: SessionIdentity): Promise<R
   }
 
   if (path === '/api/media/generate-image' && request.method === 'POST') {
-    return json({ error: 'Image generation requires a configured Workers AI or image provider key.' }, 503);
+    return json({ error: 'Image generation requires OPENAI_API_KEY.' }, 503);
   }
 
   if (path === '/api/audio/transcribe' && request.method === 'POST') {
-    return json({ error: 'Audio transcription requires a configured transcription provider.' }, 503);
-  }
-
-  if (path === '/api/tts' && request.method === 'POST') {
-    return json({ error: 'Server text-to-speech requires OPENAI_API_KEY; browser speech synthesis is available.' }, 503);
-  }
-
-  if (path === '/api/og-preview' && request.method === 'GET') {
-    const remote = url.searchParams.get('url');
-    if (!remote) return json({ error: 'URL is required.' }, 400);
-    try {
-      const parsed = new URL(remote);
-      if (parsed.protocol !== 'https:' || parsed.username || parsed.password) {
-        return json({ error: 'Only public HTTPS URLs are accepted.' }, 400);
-      }
-      return json({ url: parsed.href, title: parsed.hostname, description: '', image: '' });
-    } catch {
-      return json({ error: 'A valid HTTPS URL is required.' }, 400);
-    }
+    return json({ error: 'Audio transcription requires OPENAI_API_KEY.' }, 503);
   }
 
   // Uploads (in-memory session-scoped)
@@ -623,7 +846,7 @@ async function handleApi(request: Request, identity: SessionIdentity): Promise<R
     return json({ success: true });
   }
 
-  // Legacy /api/sessions/* routes used by universal-chat/services/sessionApiService.ts
+  // Session API routes (/api/sessions/*)
   if (path === '/api/sessions/load' && request.method === 'GET') {
     const agentId = url.searchParams.get('agentId');
     const sessions = Array.from(brain.sessions.values())

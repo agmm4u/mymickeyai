@@ -89,7 +89,7 @@ import rehypeKatex from 'rehype-katex';
 import { Prism as SyntaxHighlighter } from 'react-syntax-highlighter';
 import { oneDark } from 'react-syntax-highlighter/dist/cjs/styles/prism';
 import { Message, NeuralTool, SettingsState, WorkspaceMode, FileAttachment } from '../types';
-import { PROVIDER_CONFIG, AGENT_VOICE_MAP } from '../constants';
+import { AGENT_VOICE_MAP } from '../constants';
 import VoiceCallModal from './VoiceCallModal';
 
 // ============================================================================
@@ -660,16 +660,16 @@ const ChatBox: React.FC<ChatBoxProps> = ({
   const toolbarScrollRef = useRef<HTMLDivElement>(null);
   const [toolbarScrollHint, setToolbarScrollHint] = useState(false);
 
-  // Session stats tracking
+  // Session stats tracking (initialized client-side to avoid hydration mismatch)
   const [sessionStats, setSessionStats] = useState({
     totalMessages: 0,
     totalRequests: 0,
     totalErrors: 0,
     totalTokensUsed: 0,
-    sessionStartTime: Date.now(),
+    sessionStartTime: 0,
     requestLog: [] as Array<{ timestamp: number; tokens: number; latencyMs: number; success: boolean }>,
   });
-  const sessionIdRef = useRef<string>(`studio-${Date.now()}-${Math.random().toString(36).slice(2, 8)}`);
+  const sessionIdRef = useRef<string>('');
   const prevMessageCountRef = useRef(0);
   const statsLoadedRef = useRef(false);
 
@@ -684,6 +684,11 @@ const ChatBox: React.FC<ChatBoxProps> = ({
     if (statsLoadedRef.current) return;
     statsLoadedRef.current = true;
 
+    const now = Date.now();
+    if (!sessionIdRef.current) {
+      sessionIdRef.current = `studio-${now}-${Math.random().toString(36).slice(2, 8)}`;
+    }
+    setSessionStats(prev => (prev.sessionStartTime ? prev : { ...prev, sessionStartTime: now }));
     const sid = sessionIdRef.current;
     if (!sid) return;
 

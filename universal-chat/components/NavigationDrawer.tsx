@@ -6,14 +6,7 @@ import { NavItem, SettingsState, Message, ChatSession } from '../types';
 // Map provider keys to display names
 const PROVIDER_DISPLAY: Record<string, string> = {
   openai: 'OpenAI',
-  anthropic: 'Anthropic',
   gemini: 'Gemini',
-  mistral: 'Mistral',
-  xai: 'xAI',
-  groq: 'Groq',
-  cohere: 'Cohere',
-  cerebras: 'Cerebras',
-  huggingface: 'HuggingFace',
 };
 
 interface NavigationDrawerProps {
@@ -49,8 +42,8 @@ const NavigationDrawer: React.FC<NavigationDrawerProps> = ({
   agentSpecialty = '',
   agentColor = 'from-emerald-400 to-cyan-500',
   agentCategory = '',
-  agentProvider = 'anthropic',
-  agentModel = 'claude-sonnet-4-20250514',
+  agentProvider = 'gemini',
+  agentModel = 'gemini-2.5-flash',
   agentFallbacks = [],
   messages = [],
   sessions = [],
@@ -61,14 +54,18 @@ const NavigationDrawer: React.FC<NavigationDrawerProps> = ({
   const modelDisplay = agentModel.split('/').pop() || agentModel;
   const fallbackCount = agentFallbacks.length;
 
-  // Live ticking Grid Time clock
-  const [gridTime, setGridTime] = useState<string>(() => {
-    const now = new Date();
-    return now.toTimeString().slice(0, 8);
-  });
+  // Client mount guard & live ticking Grid Time clock (avoids SSR hydration mismatch)
+  const [isMounted, setIsMounted] = useState(false);
+  const [gridTime, setGridTime] = useState<string>('--:--:--');
+
+  useEffect(() => {
+    setIsMounted(true);
+    setGridTime(new Date().toTimeString().slice(0, 8));
+  }, []);
 
   useEffect(() => {
     if (!isOpen) return;
+    setGridTime(new Date().toTimeString().slice(0, 8));
     const timer = setInterval(() => {
       setGridTime(new Date().toTimeString().slice(0, 8));
     }, 1000);
@@ -90,9 +87,9 @@ const NavigationDrawer: React.FC<NavigationDrawerProps> = ({
     const totalChars = messages.reduce((sum, m) => sum + (m.text?.length || 0), 0);
     const estimatedTokens = Math.round(totalChars / 4);
 
-    // Session duration from timestamps
+    // Session duration from timestamps (client-only to avoid SSR mismatch)
     let sessionDuration = 0;
-    if (messages.length >= 2) {
+    if (isMounted && messages.length >= 2) {
       const today = new Date().toDateString();
       const firstTs = new Date(`${today} ${messages[0].timestamp}`).getTime();
       const lastTs = new Date(`${today} ${messages[messages.length - 1].timestamp}`).getTime();
@@ -122,7 +119,7 @@ const NavigationDrawer: React.FC<NavigationDrawerProps> = ({
       sessionCount,
       longestResponse,
     };
-  }, [messages, sessions]);
+  }, [isMounted, messages, sessions]);
 
   // Activity chart — real message frequency across all sessions
   const { chartBars, peakCount } = useMemo(() => {
@@ -131,7 +128,7 @@ const NavigationDrawer: React.FC<NavigationDrawerProps> = ({
       ...sessions.filter(s => !s.active).flatMap(s => s.messages),
     ];
 
-    if (allMessages.length === 0) {
+    if (!isMounted || allMessages.length === 0) {
       return {
         chartBars: [...Array(48)].map(() => ({ height: 6, count: 0, isFailed: false })),
         peakCount: 0,
@@ -165,7 +162,7 @@ const NavigationDrawer: React.FC<NavigationDrawerProps> = ({
       })),
       peakCount: maxCount,
     };
-  }, [messages, sessions]);
+  }, [isMounted, messages, sessions]);
 
   // Live stats — fetched from real backend
   const [stats, setStats] = useState({

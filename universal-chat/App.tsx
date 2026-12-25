@@ -100,7 +100,7 @@ const sanitizeErrorMessage = (error: any): string => {
   }
   
   // Hide provider names and API details
-  if (message.includes('openai') || message.includes('mistral') || message.includes('anthropic') || message.includes('xai')) {
+  if (message.includes('openai') || message.includes('gemini')) {
     return 'AI service temporarily unavailable. Please try again.';
   }
   
@@ -173,8 +173,8 @@ const App: React.FC<AppProps> = ({
   // Backend owns provider/model selection via AGENT_PROVIDERS in agent-strict-prompts.js
   // Frontend just sends agentId — backend resolves the rest
   const isStudio = initialAgentId === 'ai-studio';
-  const resolvedProvider = initialProvider || 'workers-ai';
-  const resolvedModel = initialModel || (resolvedProvider === 'workers-ai' ? '@cf/meta/llama-3.3-70b-instruct-fp8-fast' : '');
+  const resolvedProvider = initialProvider === 'gemini' ? 'gemini' : 'openai';
+  const resolvedModel = initialModel || (resolvedProvider === 'gemini' ? 'gemini-2.5-flash' : 'gpt-4o-mini');
   const initialSettings: SettingsState = {
     ...DEFAULT_SETTINGS,
     agentId: initialAgentId,
