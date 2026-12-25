@@ -94,14 +94,14 @@ const Header: React.FC<HeaderProps> = ({
           onClick={onToggleMap}
           className={`header-control header-control--blue p-1.5 rounded-lg border transition-all ${
             mapOpen
-              ? 'is-active bg-[#031018] border-[#00f0ff]/55 text-[#00f0ff] shadow-[0_0_10px_rgba(0,240,255,0.22)]'
-              : 'bg-[#020408] border-slate-800/90 text-slate-400 hover:text-[#00f0ff] hover:border-[#00f0ff]/45 hover:bg-[#031018]/70'
+              ? 'is-active bg-gradient-to-br from-[#031c24] to-[#031814] border-[#00f0ff]/80 text-[#00f0ff] shadow-[0_0_14px_rgba(0,240,255,0.42),0_0_6px_rgba(0,255,136,0.28),inset_0_0_8px_rgba(0,240,255,0.16)]'
+              : 'bg-[#020408] border-slate-800/90 text-cyan-400/75 hover:text-[#00f0ff] hover:border-[#00f0ff]/65 hover:bg-gradient-to-br hover:from-[#031922] hover:to-[#031612] hover:shadow-[0_0_12px_rgba(0,240,255,0.32),0_0_4px_rgba(0,255,136,0.2)]'
           }`}
           aria-label="Open map panel"
           aria-pressed={mapOpen}
           title="Open map panel"
         >
-          <Map size={15} strokeWidth={1.65} />
+          <Map size={15} strokeWidth={1.75} className={mapOpen ? 'drop-shadow-[0_0_6px_rgba(0,240,255,0.75)]' : ''} />
         </button>
 
         <button

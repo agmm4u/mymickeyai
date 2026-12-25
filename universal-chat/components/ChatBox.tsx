@@ -661,6 +661,67 @@ const ChatBox: React.FC<ChatBoxProps> = ({
   const [showPromptTemplates, setShowPromptTemplates] = useState(false);
   const [showStats, setShowStats] = useState(false);
   const [showMemoryPanel, setShowMemoryPanel] = useState(false);
+
+  // Single-active-panel coordination across ChatBox inline panels & App drawers
+  const closeAllInlinePanels = useCallback(() => {
+    setShowExportMenu(false);
+    setShowKeyboardShortcuts(false);
+    setShowPromptTemplates(false);
+    setShowStats(false);
+    setShowMemoryPanel(false);
+    setShowVoiceCall(false);
+  }, []);
+
+  const toggleInlinePanel = useCallback(
+    (panel: 'export' | 'shortcuts' | 'templates' | 'stats' | 'memory' | 'voiceCall') => {
+      const isCurrentlyOpen =
+        (panel === 'export' && showExportMenu) ||
+        (panel === 'shortcuts' && showKeyboardShortcuts) ||
+        (panel === 'templates' && showPromptTemplates) ||
+        (panel === 'stats' && showStats) ||
+        (panel === 'memory' && showMemoryPanel) ||
+        (panel === 'voiceCall' && showVoiceCall);
+
+      if (isCurrentlyOpen) {
+        closeAllInlinePanels();
+        return;
+      }
+
+      setShowExportMenu(panel === 'export');
+      setShowKeyboardShortcuts(panel === 'shortcuts');
+      setShowPromptTemplates(panel === 'templates');
+      setShowStats(panel === 'stats');
+      setShowMemoryPanel(panel === 'memory');
+      setShowVoiceCall(panel === 'voiceCall');
+
+      if (typeof window !== 'undefined') {
+        window.dispatchEvent(
+          new CustomEvent('universal-chat:panel-opened', { detail: { source: 'chatbox', panel } })
+        );
+      }
+    },
+    [
+      showExportMenu,
+      showKeyboardShortcuts,
+      showPromptTemplates,
+      showStats,
+      showMemoryPanel,
+      showVoiceCall,
+      closeAllInlinePanels,
+    ]
+  );
+
+  // Close all inline/modal panels when any outer panel opens in App
+  useEffect(() => {
+    const handlePanelOpened = (e: Event) => {
+      const detail = (e as CustomEvent<{ source?: string; panel?: string }>).detail;
+      if (detail?.source === 'app') {
+        closeAllInlinePanels();
+      }
+    };
+    window.addEventListener('universal-chat:panel-opened', handlePanelOpened);
+    return () => window.removeEventListener('universal-chat:panel-opened', handlePanelOpened);
+  }, [closeAllInlinePanels]);
   const [memoryTab, setMemoryTab] = useState<'intro' | 'agent'>('intro');
   const [memoryProfile, setMemoryProfile] = useState({ name: '', dateOfBirth: '', gender: '', nationality: '', language: '', profession: '', workplace: '', interests: '', hobbies: '' });
   const [openDropdown, setOpenDropdown] = useState<string | null>(null);
@@ -1155,10 +1216,7 @@ const ChatBox: React.FC<ChatBoxProps> = ({
       }
       // Escape: Close modals, stop editing
       if (e.key === 'Escape') {
-        setShowKeyboardShortcuts(false);
-        setShowExportMenu(false);
-        setShowStats(false);
-        setShowPromptTemplates(false);
+        closeAllInlinePanels();
         setLightboxImage(null);
         if (editingMessageId) {
           cancelEdit();
@@ -1167,12 +1225,12 @@ const ChatBox: React.FC<ChatBoxProps> = ({
       // Ctrl/Cmd + /: Show keyboard shortcuts
       if ((e.ctrlKey || e.metaKey) && e.key === '/') {
         e.preventDefault();
-        setShowKeyboardShortcuts(prev => !prev);
+        toggleInlinePanel('shortcuts');
       }
     };
     window.addEventListener('keydown', handleKeyDown);
     return () => window.removeEventListener('keydown', handleKeyDown);
-  }, [inputText, isThinking, editingMessageId, onStopGeneration]);
+  }, [inputText, isThinking, editingMessageId, onStopGeneration, closeAllInlinePanels, toggleInlinePanel]);
 
   // Export chat functionality
   const exportChat = useCallback((format: 'md' | 'json' | 'txt') => {
@@ -2371,7 +2429,7 @@ const ChatBox: React.FC<ChatBoxProps> = ({
         >
           {/* Export Button */}
           <button
-            onClick={() => { setShowExportMenu(!showExportMenu); setShowKeyboardShortcuts(false); setShowPromptTemplates(false); setShowStats(false); setShowMemoryPanel(false); }}
+            onClick={() => toggleInlinePanel('export')}
             className={`toolbar-control toolbar-control--cyan rounded-full border border-transparent text-[#64748b] hover:text-[#00f0ff] hover:border-[#00f0ff]/30 hover:bg-[#031018] transition-all ${showExportMenu ? 'is-active border-[#00f0ff]/55 bg-[#031018] text-[#00f0ff]' : ''}`}
             aria-pressed={showExportMenu}
             title="Export chat"
@@ -2382,7 +2440,7 @@ const ChatBox: React.FC<ChatBoxProps> = ({
 
           {/* Shortcuts Button */}
           <button
-            onClick={() => { setShowKeyboardShortcuts(!showKeyboardShortcuts); setShowExportMenu(false); setShowPromptTemplates(false); setShowStats(false); setShowMemoryPanel(false); }}
+            onClick={() => toggleInlinePanel('shortcuts')}
             className={`toolbar-control toolbar-control--blue rounded-full border border-transparent text-[#64748b] hover:text-[#00f0ff] hover:border-[#00f0ff]/30 hover:bg-[#031018] transition-all ${showKeyboardShortcuts ? 'is-active border-[#00f0ff]/55 bg-[#031018] text-[#00f0ff]' : ''}`}
             aria-pressed={showKeyboardShortcuts}
             title="Keyboard shortcuts (Ctrl+/)"
@@ -2393,7 +2451,7 @@ const ChatBox: React.FC<ChatBoxProps> = ({
 
           {/* Templates Button */}
           <button
-            onClick={() => { setShowPromptTemplates(!showPromptTemplates); setShowExportMenu(false); setShowKeyboardShortcuts(false); setShowStats(false); setShowMemoryPanel(false); }}
+            onClick={() => toggleInlinePanel('templates')}
             className={`toolbar-control toolbar-control--purple rounded-full border border-transparent text-[#64748b] hover:text-violet-300 hover:border-violet-400/30 hover:bg-[#0c0614] transition-all ${showPromptTemplates ? 'is-active border-violet-400/55 bg-[#0c0614] text-violet-300' : ''}`}
             aria-pressed={showPromptTemplates}
             title="Prompt templates"
@@ -2404,7 +2462,7 @@ const ChatBox: React.FC<ChatBoxProps> = ({
 
           {/* Stats Button */}
           <button
-            onClick={() => { setShowStats(!showStats); setShowExportMenu(false); setShowKeyboardShortcuts(false); setShowPromptTemplates(false); setShowMemoryPanel(false); }}
+            onClick={() => toggleInlinePanel('stats')}
             className={`toolbar-control toolbar-control--emerald rounded-full border border-transparent text-[#64748b] hover:text-[#00ff88] hover:border-[#00ff88]/30 hover:bg-[#03120c] transition-all ${showStats ? 'is-active border-[#00ff88]/55 bg-[#03120c] text-[#00ff88]' : ''}`}
             aria-pressed={showStats}
             title="Session statistics"
@@ -2415,7 +2473,7 @@ const ChatBox: React.FC<ChatBoxProps> = ({
 
           {/* Memory Button */}
           <button
-            onClick={() => { setShowMemoryPanel(!showMemoryPanel); setShowExportMenu(false); setShowKeyboardShortcuts(false); setShowPromptTemplates(false); setShowStats(false); }}
+            onClick={() => toggleInlinePanel('memory')}
             className={`toolbar-control toolbar-control--amber rounded-full border border-transparent text-[#64748b] hover:text-fuchsia-300 hover:border-fuchsia-400/30 hover:bg-[#140614] transition-all ${showMemoryPanel ? 'is-active border-fuchsia-400/55 bg-[#140614] text-fuchsia-300' : ''}`}
             aria-pressed={showMemoryPanel}
             title="Agent memory & personalization"
@@ -2517,7 +2575,7 @@ const ChatBox: React.FC<ChatBoxProps> = ({
                 setLiveToast(true);
                 setTimeout(() => setLiveToast(false), 3000);
               } else {
-                setShowVoiceCall(true);
+                toggleInlinePanel('voiceCall');
               }
             }}
             className={`toolbar-control toolbar-control--pink rounded-full border border-transparent text-[#64748b] hover:text-rose-300 hover:border-rose-500/30 hover:bg-[#140507] transition-all ${agentSettings.agentId === 'ai-studio'
