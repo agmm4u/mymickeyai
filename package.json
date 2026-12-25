@@ -3,7 +3,10 @@
   "private": true,
   "type": "module",
   "scripts": {
+    "dev": "next dev -p 3000 -H 0.0.0.0",
+    "start": "next start -p 3000 -H 0.0.0.0",
     "build": "next build",
+    "lint": "tsc --noEmit",
     "deploy:api": "wrangler deploy --config wrangler.jsonc",
     "deploy:heavy": "wrangler deploy --config wrangler.heavy.jsonc",
     "deploy:pages": "wrangler pages deploy out --project-name mymickey-ai --branch main",
