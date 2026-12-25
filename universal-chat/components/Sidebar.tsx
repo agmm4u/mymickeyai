@@ -122,6 +122,15 @@ const Sidebar: React.FC<SidebarProps> = ({ sessions, onSelect, onCreate, onDelet
           0%, 100% { transform: scaleY(0.3); opacity: 0.6; }
           50% { transform: scaleY(1); opacity: 1; }
         }
+        @keyframes sidebarLightSweep {
+          0% { transform: translateX(-120%); opacity: 0; }
+          18% { opacity: 0.92; }
+          82% { opacity: 0.92; }
+          100% { transform: translateX(360%); opacity: 0; }
+        }
+        @media (prefers-reduced-motion: reduce) {
+          .sb-motion { animation: none !important; transition: none !important; }
+        }
       `}</style>
 
       {/* Deep Grid & Scanline Overlay */}
@@ -143,13 +152,22 @@ const Sidebar: React.FC<SidebarProps> = ({ sessions, onSelect, onCreate, onDelet
         aria-hidden="true"
       />
       <div
-        className="absolute left-0 right-0 h-20 pointer-events-none opacity-[0.07] bg-gradient-to-b from-transparent via-cyan-400 to-transparent"
+        className="sb-motion absolute left-0 right-0 h-20 pointer-events-none opacity-[0.07] bg-gradient-to-b from-transparent via-cyan-400 to-transparent"
         style={{ animation: 'sidebarScanline 8s linear infinite' }}
         aria-hidden="true"
       />
 
       {/* TOP HEADER BAR */}
-      <div className="relative z-10 flex items-center justify-between px-4 py-3.5 border-b border-cyan-500/25 bg-[#050b12]/90 backdrop-blur-md">
+      <div className="relative z-10 flex items-center justify-between px-4 py-3.5 border-b border-cyan-500/25 bg-[#050b12]/90 backdrop-blur-md overflow-hidden">
+        <div
+          className="pointer-events-none absolute inset-x-0 bottom-0 h-[1.5px] overflow-hidden"
+          aria-hidden="true"
+        >
+          <span
+            className="sb-motion block h-full w-1/3 bg-gradient-to-r from-transparent via-emerald-300/95 to-transparent"
+            style={{ animation: 'sidebarLightSweep 4.6s ease-in-out infinite' }}
+          />
+        </div>
         <div className="flex items-center gap-3 min-w-0">
           <div className="relative p-2 rounded-lg bg-emerald-500/10 border border-emerald-400/50 shadow-[0_0_16px_rgba(0,255,136,0.28)] flex-shrink-0">
             <Terminal size={16} className="text-emerald-300 animate-pulse" />
@@ -165,8 +183,12 @@ const Sidebar: React.FC<SidebarProps> = ({ sessions, onSelect, onCreate, onDelet
             </p>
           </div>
         </div>
-        <span className="text-[9px] px-2 py-0.5 rounded-full bg-emerald-500/10 border border-emerald-400/40 text-emerald-300 font-bold tracking-widest flex-shrink-0">
-          ● LIVE
+        <span className="inline-flex items-center gap-1.5 text-[9px] px-2 py-0.5 rounded-full bg-emerald-500/10 border border-emerald-400/40 text-emerald-300 font-bold tracking-widest flex-shrink-0">
+          <span
+            className="sb-motion w-1.5 h-1.5 rounded-full bg-emerald-400 shadow-[0_0_8px_#00ff88] animate-pulse"
+            aria-hidden="true"
+          />
+          LIVE
         </span>
       </div>
 
@@ -220,9 +242,18 @@ const Sidebar: React.FC<SidebarProps> = ({ sessions, onSelect, onCreate, onDelet
                   : 'bg-[#070f18]/75 border-cyan-500/20 text-cyan-100/60 hover:border-cyan-400/50 hover:bg-[#081522]/85 hover:text-cyan-100'
               }`}
             >
-              {/* Corner brackets for active session */}
+              {/* Corner brackets & live top light-trace for active session */}
               {s.active && (
                 <>
+                  <div
+                    className="pointer-events-none absolute inset-x-0 top-0 h-[1.5px] overflow-hidden"
+                    aria-hidden="true"
+                  >
+                    <span
+                      className="sb-motion block h-full w-1/3 bg-gradient-to-r from-transparent via-emerald-300/95 to-transparent"
+                      style={{ animation: 'sidebarLightSweep 4.2s ease-in-out infinite' }}
+                    />
+                  </div>
                   <span className="absolute top-0 left-0 w-2 h-2 border-t-2 border-l-2 border-emerald-400 pointer-events-none" />
                   <span className="absolute bottom-0 right-0 w-2 h-2 border-b-2 border-r-2 border-cyan-400 pointer-events-none" />
                 </>
@@ -267,10 +298,14 @@ const Sidebar: React.FC<SidebarProps> = ({ sessions, onSelect, onCreate, onDelet
                 <div className="flex items-center gap-2">
                   <span
                     className={`w-1.5 h-1.5 rounded-full ${
-                      s.active ? 'bg-emerald-400 shadow-[0_0_6px_#00ff88] animate-pulse' : 'bg-cyan-900'
+                      s.active ? 'sb-motion bg-emerald-400 shadow-[0_0_8px_#00ff88] animate-pulse' : 'bg-cyan-900'
                     }`}
                   />
-                  <span className="text-[8px] text-cyan-300/60 uppercase font-mono tracking-widest">
+                  <span
+                    className={`text-[8px] uppercase font-mono tracking-widest ${
+                      s.active ? 'sb-motion text-emerald-300/85 animate-pulse' : 'text-cyan-300/60'
+                    }`}
+                  >
                     {s.messages.length} pkts
                   </span>
                 </div>
@@ -389,7 +424,7 @@ const Sidebar: React.FC<SidebarProps> = ({ sessions, onSelect, onCreate, onDelet
               {[0.5, 0.9, 0.6, 1, 0.45, 0.8].map((peak, i) => (
                 <span
                   key={i}
-                  className="w-[2px] rounded-sm bg-gradient-to-t from-cyan-500 to-emerald-300"
+                  className="sb-motion w-[2px] rounded-sm bg-gradient-to-t from-cyan-500 to-emerald-300"
                   style={{
                     height: `${Math.round(peak * 10)}px`,
                     animation: `sidebarEq ${0.85 + (i % 3) * 0.2}s ease-in-out infinite`,
