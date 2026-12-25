@@ -391,25 +391,65 @@ const AnalogClock: React.FC<{ date: Date | null }> = ({ date }) => {
 const CyberMickeyEmblem: React.FC = () => (
   <div className="flex items-center justify-center gap-0 w-full max-w-[340px] sm:max-w-[420px]">
     {/* Left circuit traces */}
-    <svg viewBox="0 0 140 60" className="h-11 sm:h-12 flex-1 overflow-visible opacity-90" aria-hidden="true">
-      <g fill="none" stroke="#22d3ee" strokeWidth="1.2" strokeLinecap="round" strokeLinejoin="round">
-        <path d="M140 20 H98 L84 8 H32" strokeOpacity="0.85" />
-        <path d="M140 30 H64 L52 30 H18" strokeOpacity="0.95" />
-        <path d="M140 40 H94 L80 52 H40" strokeOpacity="0.7" />
-        <path d="M120 20 L108 12 H68" strokeOpacity="0.45" />
-        <path d="M116 40 L102 47 H60" strokeOpacity="0.45" />
+    <svg viewBox="0 0 140 60" className="h-11 sm:h-12 flex-1 overflow-visible opacity-95" aria-hidden="true">
+      <defs>
+        <filter id="circuitPacketGlowL" x="-100%" y="-100%" width="300%" height="300%">
+          <feGaussianBlur stdDeviation="1.6" result="blur" />
+          <feMerge>
+            <feMergeNode in="blur" />
+            <feMergeNode in="SourceGraphic" />
+          </feMerge>
+        </filter>
+      </defs>
+      {/* Base traces */}
+      <g fill="none" stroke="#22d3ee" strokeWidth="1.15" strokeLinecap="round" strokeLinejoin="round">
+        <path d="M140 20 H98 L84 8 H32" strokeOpacity="0.45" />
+        <path d="M140 30 H64 L52 30 H18" strokeOpacity="0.55" />
+        <path d="M140 40 H94 L80 52 H40" strokeOpacity="0.4" />
+        <path d="M120 20 L108 12 H68" strokeOpacity="0.3" />
+        <path d="M116 40 L102 47 H60" strokeOpacity="0.3" />
       </g>
+      {/* Animated electric pulse strokes */}
+      <g fill="none" strokeLinecap="round" strokeLinejoin="round" strokeWidth="1.45">
+        <path d="M140 20 H98 L84 8 H32" pathLength={100} stroke="#67e8f9" className="hud-wire-pulse" style={{ animationDuration: '2.8s', animationDelay: '0s' }} />
+        <path d="M140 30 H64 L52 30 H18" pathLength={100} stroke="#22d3ee" className="hud-wire-pulse" style={{ animationDuration: '2.4s', animationDelay: '-0.8s' }} />
+        <path d="M140 40 H94 L80 52 H40" pathLength={100} stroke="#c084fc" className="hud-wire-pulse" style={{ animationDuration: '3.2s', animationDelay: '-1.5s' }} />
+        <path d="M68 12 H108 L120 20" pathLength={100} stroke="#a5f3fc" className="hud-wire-pulse" style={{ animationDuration: '3.4s', animationDelay: '-0.4s' }} />
+        <path d="M60 47 H102 L116 40" pathLength={100} stroke="#e879f9" className="hud-wire-pulse" style={{ animationDuration: '3.1s', animationDelay: '-1.9s' }} />
+      </g>
+      {/* Traveling data packets */}
+      <g filter="url(#circuitPacketGlowL)">
+        <circle r="2" fill="#e0f2fe">
+          <animateMotion dur="2.8s" repeatCount="indefinite" path="M140 20 H98 L84 8 H32" />
+        </circle>
+        <circle r="2.2" fill="#67e8f9">
+          <animateMotion dur="2.4s" begin="-0.8s" repeatCount="indefinite" path="M140 30 H64 L52 30 H18" />
+        </circle>
+        <circle r="1.9" fill="#e879f9">
+          <animateMotion dur="3.2s" begin="-1.5s" repeatCount="indefinite" path="M140 40 H94 L80 52 H40" />
+        </circle>
+        <circle r="1.4" fill="#67e8f9">
+          <animateMotion dur="3.4s" begin="-0.4s" repeatCount="indefinite" path="M68 12 H108 L120 20" />
+        </circle>
+        <circle r="1.4" fill="#c084fc">
+          <animateMotion dur="3.1s" begin="-1.9s" repeatCount="indefinite" path="M60 47 H102 L116 40" />
+        </circle>
+      </g>
+      {/* Terminal nodes + arrival ping rings */}
+      <circle cx="32" cy="8" r="2.6" fill="none" stroke="#67e8f9" strokeWidth="1" className="hud-node-ping" style={{ animationDuration: '2.8s', animationDelay: '2.6s', transformOrigin: '32px 8px' }} />
       <circle cx="32" cy="8" r="2.6" fill="#061221" stroke="#67e8f9" strokeWidth="1.3" />
-      <circle cx="18" cy="30" r="3" fill="#22d3ee" />
+      <circle cx="18" cy="30" r="3" fill="none" stroke="#22d3ee" strokeWidth="1.1" className="hud-node-ping" style={{ animationDuration: '2.4s', animationDelay: '1.4s', transformOrigin: '18px 30px' }} />
+      <circle cx="18" cy="30" r="3" fill="#22d3ee" className="hud-dot-pulse" />
+      <circle cx="40" cy="52" r="2.6" fill="none" stroke="#c084fc" strokeWidth="1" className="hud-node-ping" style={{ animationDuration: '3.2s', animationDelay: '1.5s', transformOrigin: '40px 52px' }} />
       <circle cx="40" cy="52" r="2.6" fill="#061221" stroke="#a855f7" strokeWidth="1.3" />
-      <circle cx="68" cy="12" r="1.8" fill="#67e8f9" />
-      <circle cx="60" cy="47" r="1.8" fill="#a855f7" />
+      <circle cx="68" cy="12" r="1.8" fill="#67e8f9" className="hud-dot-pulse" style={{ animationDelay: '0.5s' }} />
+      <circle cx="60" cy="47" r="1.8" fill="#a855f7" className="hud-dot-pulse" style={{ animationDelay: '1.1s' }} />
     </svg>
 
     {/* Centerpiece glowing cyber Mickey outline */}
     <svg
       viewBox="0 0 100 94"
-      className="h-14 w-14 sm:h-[68px] sm:w-[68px] shrink-0 mx-1 drop-shadow-[0_0_12px_rgba(34,211,238,0.55)]"
+      className="hud-emblem-breathe h-14 w-14 sm:h-[68px] sm:w-[68px] shrink-0 mx-1 overflow-visible"
       aria-hidden="true"
     >
       <defs>
@@ -418,14 +458,27 @@ const CyberMickeyEmblem: React.FC = () => (
           <stop offset="50%" stopColor="#818cf8" />
           <stop offset="100%" stopColor="#e879f9" />
         </linearGradient>
+        <linearGradient id="mickeyTraceGrad" x1="0%" y1="0%" x2="100%" y2="0%">
+          <stop offset="0%" stopColor="#67e8f9" />
+          <stop offset="50%" stopColor="#f5f3ff" />
+          <stop offset="100%" stopColor="#e879f9" />
+        </linearGradient>
       </defs>
+      {/* Rotating faint dashed halo ring behind emblem */}
+      <g className="hud-halo-spin" style={{ transformOrigin: '50px 48px' }}>
+        <circle cx="50" cy="48" r="44" fill="none" stroke="rgba(34,211,238,0.22)" strokeWidth="0.9" strokeDasharray="3 6" />
+        <circle cx="50" cy="48" r="47" fill="none" stroke="rgba(232,121,249,0.16)" strokeWidth="0.7" strokeDasharray="12 18" />
+      </g>
       {/* Ears */}
       <circle cx="24" cy="24" r="15.5" fill="rgba(5,12,24,0.88)" stroke="url(#mickeyCyberGrad)" strokeWidth="2.4" />
       <circle cx="76" cy="24" r="15.5" fill="rgba(5,12,24,0.88)" stroke="url(#mickeyCyberGrad)" strokeWidth="2.4" />
+      <circle cx="24" cy="24" r="15.5" pathLength={100} fill="none" stroke="url(#mickeyTraceGrad)" strokeWidth="1.8" className="hud-head-trace" style={{ animationDuration: '4.2s' }} />
+      <circle cx="76" cy="24" r="15.5" pathLength={100} fill="none" stroke="url(#mickeyTraceGrad)" strokeWidth="1.8" className="hud-head-trace" style={{ animationDuration: '4.2s', animationDelay: '-2.1s' }} />
       <circle cx="24" cy="24" r="11" fill="none" stroke="rgba(103,232,249,0.28)" strokeWidth="1" />
       <circle cx="76" cy="24" r="11" fill="none" stroke="rgba(232,121,249,0.28)" strokeWidth="1" />
       {/* Head */}
       <circle cx="50" cy="54" r="27" fill="rgba(5,12,24,0.94)" stroke="url(#mickeyCyberGrad)" strokeWidth="2.6" />
+      <circle cx="50" cy="54" r="27" pathLength={100} fill="none" stroke="url(#mickeyTraceGrad)" strokeWidth="2" className="hud-head-trace" style={{ animationDuration: '3.6s' }} />
       {/* Inner face mask contour */}
       <path
         d="M50 38 C42 30 31 36 33 49 C29 53 28 60 32 66 C37 74 63 74 68 66 C72 60 71 53 67 49 C69 36 58 30 50 38 Z"
@@ -436,29 +489,69 @@ const CyberMickeyEmblem: React.FC = () => (
       {/* Eyes */}
       <ellipse cx="43.5" cy="50" rx="3.4" ry="7.2" fill="#060d18" stroke="#67e8f9" strokeWidth="1.3" />
       <ellipse cx="56.5" cy="50" rx="3.4" ry="7.2" fill="#060d18" stroke="#67e8f9" strokeWidth="1.3" />
-      <ellipse cx="43.5" cy="52.5" rx="1.6" ry="3.2" fill="#67e8f9" />
-      <ellipse cx="56.5" cy="52.5" rx="1.6" ry="3.2" fill="#67e8f9" />
+      <ellipse cx="43.5" cy="52.5" rx="1.6" ry="3.2" fill="#67e8f9" className="hud-dot-pulse" />
+      <ellipse cx="56.5" cy="52.5" rx="1.6" ry="3.2" fill="#67e8f9" className="hud-dot-pulse" />
       {/* Nose */}
-      <ellipse cx="50" cy="60.2" rx="4.2" ry="2.6" fill="#e879f9" fillOpacity="0.9" />
+      <ellipse cx="50" cy="60.2" rx="4.2" ry="2.6" fill="#e879f9" fillOpacity="0.92" className="hud-dot-pulse" style={{ animationDelay: '0.6s' }} />
       {/* Smile */}
       <path d="M38.5 64.5 Q50 73.5 61.5 64.5" fill="none" stroke="url(#mickeyCyberGrad)" strokeWidth="1.7" strokeLinecap="round" />
-      <path d="M44 68 Q50 71.5 56 68" fill="none" stroke="rgba(232,121,249,0.7)" strokeWidth="1.2" strokeLinecap="round" />
+      <path d="M44 68 Q50 71.5 56 68" fill="none" stroke="rgba(232,121,249,0.75)" strokeWidth="1.2" strokeLinecap="round" />
     </svg>
 
     {/* Right circuit traces */}
-    <svg viewBox="0 0 140 60" className="h-11 sm:h-12 flex-1 overflow-visible opacity-90" aria-hidden="true">
-      <g fill="none" stroke="#22d3ee" strokeWidth="1.2" strokeLinecap="round" strokeLinejoin="round">
-        <path d="M0 20 H42 L56 8 H108" strokeOpacity="0.85" />
-        <path d="M0 30 H76 L88 30 H122" strokeOpacity="0.95" />
-        <path d="M0 40 H46 L60 52 H100" strokeOpacity="0.7" />
-        <path d="M20 20 L32 12 H72" strokeOpacity="0.45" />
-        <path d="M24 40 L38 47 H80" strokeOpacity="0.45" />
+    <svg viewBox="0 0 140 60" className="h-11 sm:h-12 flex-1 overflow-visible opacity-95" aria-hidden="true">
+      <defs>
+        <filter id="circuitPacketGlowR" x="-100%" y="-100%" width="300%" height="300%">
+          <feGaussianBlur stdDeviation="1.6" result="blur" />
+          <feMerge>
+            <feMergeNode in="blur" />
+            <feMergeNode in="SourceGraphic" />
+          </feMerge>
+        </filter>
+      </defs>
+      {/* Base traces */}
+      <g fill="none" stroke="#22d3ee" strokeWidth="1.15" strokeLinecap="round" strokeLinejoin="round">
+        <path d="M0 20 H42 L56 8 H108" strokeOpacity="0.45" />
+        <path d="M0 30 H76 L88 30 H122" strokeOpacity="0.55" />
+        <path d="M0 40 H46 L60 52 H100" strokeOpacity="0.4" />
+        <path d="M20 20 L32 12 H72" strokeOpacity="0.3" />
+        <path d="M24 40 L38 47 H80" strokeOpacity="0.3" />
       </g>
+      {/* Animated electric pulse strokes */}
+      <g fill="none" strokeLinecap="round" strokeLinejoin="round" strokeWidth="1.45">
+        <path d="M0 20 H42 L56 8 H108" pathLength={100} stroke="#67e8f9" className="hud-wire-pulse" style={{ animationDuration: '2.8s', animationDelay: '-0.5s' }} />
+        <path d="M0 30 H76 L88 30 H122" pathLength={100} stroke="#22d3ee" className="hud-wire-pulse" style={{ animationDuration: '2.4s', animationDelay: '-1.3s' }} />
+        <path d="M0 40 H46 L60 52 H100" pathLength={100} stroke="#c084fc" className="hud-wire-pulse" style={{ animationDuration: '3.2s', animationDelay: '-0.2s' }} />
+        <path d="M72 12 H32 L20 20" pathLength={100} stroke="#a5f3fc" className="hud-wire-pulse" style={{ animationDuration: '3.4s', animationDelay: '-1.4s' }} />
+        <path d="M80 47 H38 L24 40" pathLength={100} stroke="#e879f9" className="hud-wire-pulse" style={{ animationDuration: '3.1s', animationDelay: '-0.7s' }} />
+      </g>
+      {/* Traveling data packets */}
+      <g filter="url(#circuitPacketGlowR)">
+        <circle r="2" fill="#e0f2fe">
+          <animateMotion dur="2.8s" begin="-0.5s" repeatCount="indefinite" path="M0 20 H42 L56 8 H108" />
+        </circle>
+        <circle r="2.2" fill="#67e8f9">
+          <animateMotion dur="2.4s" begin="-1.3s" repeatCount="indefinite" path="M0 30 H76 L88 30 H122" />
+        </circle>
+        <circle r="1.9" fill="#e879f9">
+          <animateMotion dur="3.2s" begin="-0.2s" repeatCount="indefinite" path="M0 40 H46 L60 52 H100" />
+        </circle>
+        <circle r="1.4" fill="#67e8f9">
+          <animateMotion dur="3.4s" begin="-1.4s" repeatCount="indefinite" path="M72 12 H32 L20 20" />
+        </circle>
+        <circle r="1.4" fill="#c084fc">
+          <animateMotion dur="3.1s" begin="-0.7s" repeatCount="indefinite" path="M80 47 H38 L24 40" />
+        </circle>
+      </g>
+      {/* Terminal nodes + arrival ping rings */}
+      <circle cx="108" cy="8" r="2.6" fill="none" stroke="#67e8f9" strokeWidth="1" className="hud-node-ping" style={{ animationDuration: '2.8s', animationDelay: '2.1s', transformOrigin: '108px 8px' }} />
       <circle cx="108" cy="8" r="2.6" fill="#061221" stroke="#67e8f9" strokeWidth="1.3" />
-      <circle cx="122" cy="30" r="3" fill="#22d3ee" />
+      <circle cx="122" cy="30" r="3" fill="none" stroke="#22d3ee" strokeWidth="1.1" className="hud-node-ping" style={{ animationDuration: '2.4s', animationDelay: '0.9s', transformOrigin: '122px 30px' }} />
+      <circle cx="122" cy="30" r="3" fill="#22d3ee" className="hud-dot-pulse" />
+      <circle cx="100" cy="52" r="2.6" fill="none" stroke="#c084fc" strokeWidth="1" className="hud-node-ping" style={{ animationDuration: '3.2s', animationDelay: '2.8s', transformOrigin: '100px 52px' }} />
       <circle cx="100" cy="52" r="2.6" fill="#061221" stroke="#a855f7" strokeWidth="1.3" />
-      <circle cx="72" cy="12" r="1.8" fill="#67e8f9" />
-      <circle cx="80" cy="47" r="1.8" fill="#a855f7" />
+      <circle cx="72" cy="12" r="1.8" fill="#67e8f9" className="hud-dot-pulse" style={{ animationDelay: '0.8s' }} />
+      <circle cx="80" cy="47" r="1.8" fill="#a855f7" className="hud-dot-pulse" style={{ animationDelay: '1.4s' }} />
     </svg>
   </div>
 );
@@ -735,6 +828,173 @@ const Overlay: React.FC<OverlayProps> = ({ active, onActivate }) => {
       }}
       aria-hidden={!active}
     >
+      {/* Scoped GPU-accelerated electric HUD animations */}
+      <style>{`
+        @keyframes hudGridScan {
+          0% { transform: translateY(-25vh); opacity: 0; }
+          12% { opacity: 0.9; }
+          88% { opacity: 0.9; }
+          100% { transform: translateY(115vh); opacity: 0; }
+        }
+        @keyframes hudReticlePulse {
+          0%, 100% { opacity: 0.58; filter: drop-shadow(0 0 2px rgba(34,211,238,0.25)); }
+          50% { opacity: 1; filter: drop-shadow(0 0 7px rgba(34,211,238,0.75)); }
+        }
+        @keyframes hudEdgeSweepL {
+          0% { transform: translateX(-100%); opacity: 0; }
+          30% { opacity: 1; }
+          100% { transform: translateX(260%); opacity: 0; }
+        }
+        @keyframes hudEdgeSweepR {
+          0% { transform: translateX(100%); opacity: 0; }
+          30% { opacity: 1; }
+          100% { transform: translateX(-260%); opacity: 0; }
+        }
+        @keyframes hudLetterBoot {
+          0% { opacity: 0; stroke-opacity: 0; }
+          18% { opacity: 1; stroke-opacity: 1; }
+          30% { opacity: 0.25; stroke-opacity: 0.35; }
+          48% { opacity: 0.95; stroke-opacity: 1; }
+          60% { opacity: 0.55; stroke-opacity: 0.6; }
+          100% { opacity: 1; stroke-opacity: 1; }
+        }
+        @keyframes hudDashFlow {
+          from { stroke-dashoffset: 0; }
+          to { stroke-dashoffset: -18; }
+        }
+        @keyframes hudNeonFlicker {
+          0%, 92%, 95%, 97.5%, 100% { opacity: 1; }
+          93% { opacity: 0.84; }
+          96% { opacity: 0.9; }
+          98.2% { opacity: 0.82; }
+        }
+        @keyframes hudHashWave {
+          0%, 100% { opacity: 0.28; filter: none; }
+          25% { opacity: 1; filter: drop-shadow(0 0 5px currentColor); }
+          55% { opacity: 0.42; filter: none; }
+        }
+        @keyframes hudDotPulse {
+          0%, 100% { opacity: 0.72; transform: scale(0.95); }
+          50% { opacity: 1; transform: scale(1.18); }
+        }
+        @keyframes hudWirePulse {
+          0% { stroke-dashoffset: 118; opacity: 0; }
+          10% { opacity: 1; }
+          85% { opacity: 1; }
+          100% { stroke-dashoffset: -18; opacity: 0; }
+        }
+        @keyframes hudNodePing {
+          0% { transform: scale(1); opacity: 0.85; }
+          38% { transform: scale(2.6); opacity: 0; }
+          100% { transform: scale(2.6); opacity: 0; }
+        }
+        @keyframes hudHaloSpin {
+          from { transform: rotate(0deg); }
+          to { transform: rotate(360deg); }
+        }
+        @keyframes hudEmblemBreathe {
+          0%, 100% { filter: drop-shadow(0 0 10px rgba(34,211,238,0.5)) drop-shadow(0 0 18px rgba(168,85,247,0.22)); }
+          50% { filter: drop-shadow(0 0 16px rgba(34,211,238,0.82)) drop-shadow(0 0 28px rgba(232,121,249,0.45)); }
+        }
+        @keyframes hudHeadTrace {
+          from { stroke-dashoffset: 100; }
+          to { stroke-dashoffset: -100; }
+        }
+        @keyframes hudEkgDraw {
+          0% { stroke-dashoffset: 100; opacity: 0.55; }
+          55% { stroke-dashoffset: 0; opacity: 1; }
+          100% { stroke-dashoffset: -100; opacity: 0.55; }
+        }
+        @keyframes hudRadarArc {
+          0%, 100% { opacity: 0.25; }
+          45% { opacity: 1; }
+        }
+        @keyframes hudStatusPulse {
+          0%, 100% { box-shadow: 0 0 14px rgba(16,185,129,0.22), inset 0 0 10px rgba(16,185,129,0.08); }
+          50% { box-shadow: 0 0 24px rgba(16,185,129,0.48), inset 0 0 14px rgba(16,185,129,0.18); }
+        }
+        @keyframes hudPanelBeam {
+          0% { transform: translateX(-110%); opacity: 0; }
+          15% { opacity: 1; }
+          85% { opacity: 1; }
+          100% { transform: translateX(220%); opacity: 0; }
+        }
+        @keyframes hudBarShimmer {
+          0% { transform: translateX(-120%) skewX(-20deg); }
+          100% { transform: translateX(280%) skewX(-20deg); }
+        }
+        @keyframes hudChevronSlideL {
+          0%, 100% { transform: translateX(-4px); opacity: 0.55; }
+          50% { transform: translateX(4px); opacity: 1; }
+        }
+        @keyframes hudChevronSlideR {
+          0%, 100% { transform: translateX(4px); opacity: 0.55; }
+          50% { transform: translateX(-4px); opacity: 1; }
+        }
+        @keyframes hudLaunchSweep {
+          0% { transform: translateX(-140%) skewX(-22deg); }
+          45%, 100% { transform: translateX(260%) skewX(-22deg); }
+        }
+        @keyframes hudLaunchAura {
+          0%, 100% { box-shadow: 0 0 24px rgba(34,211,238,0.34), 0 0 14px rgba(52,211,153,0.2); }
+          50% { box-shadow: 0 0 34px rgba(34,211,238,0.58), 0 0 26px rgba(168,85,247,0.34); }
+        }
+
+        .hud-grid-scan { animation: hudGridScan 8.5s linear infinite; }
+        .hud-reticle-pulse { animation: hudReticlePulse 3.8s ease-in-out infinite; }
+        .hud-edge-sweep-l { animation: hudEdgeSweepL 4.4s linear infinite; }
+        .hud-edge-sweep-r { animation: hudEdgeSweepR 4.4s linear infinite; }
+        .hud-letter-boot { animation: hudLetterBoot 0.72s ease-out both; }
+        .hud-dash-flow { animation: hudDashFlow 1.6s linear infinite; }
+        .hud-neon-flicker { animation: hudNeonFlicker 7.5s linear infinite; }
+        .hud-hash-wave { animation: hudHashWave 2.2s ease-in-out infinite; }
+        .hud-dot-pulse { animation: hudDotPulse 2.1s ease-in-out infinite; }
+        .hud-wire-pulse { stroke-dasharray: 18 100; animation: hudWirePulse 2.8s linear infinite; }
+        .hud-node-ping { animation: hudNodePing 2.8s ease-out infinite; }
+        .hud-halo-spin { animation: hudHaloSpin 22s linear infinite; }
+        .hud-emblem-breathe { animation: hudEmblemBreathe 3.4s ease-in-out infinite; }
+        .hud-head-trace { stroke-dasharray: 18 82; animation: hudHeadTrace 3.6s linear infinite; }
+        .hud-ekg-draw { stroke-dasharray: 65 35; animation: hudEkgDraw 2.1s linear infinite; }
+        .hud-radar-inner { animation: hudRadarArc 1.8s ease-in-out infinite; }
+        .hud-radar-outer { animation: hudRadarArc 1.8s ease-in-out 0.32s infinite; }
+        .hud-status-pulse { animation: hudStatusPulse 2.8s ease-in-out infinite; }
+        .hud-panel-beam { animation: hudPanelBeam 5.2s ease-in-out infinite; }
+        .hud-bar-shimmer { animation: hudBarShimmer 2.6s ease-in-out infinite; }
+        .hud-chevron-l { animation: hudChevronSlideL 1.7s ease-in-out infinite; }
+        .hud-chevron-r { animation: hudChevronSlideR 1.7s ease-in-out infinite; }
+        .hud-launch-sweep { animation: hudLaunchSweep 3.8s ease-in-out infinite; }
+        .hud-launch-aura { animation: hudLaunchAura 2.8s ease-in-out infinite; }
+
+        @media (prefers-reduced-motion: reduce) {
+          .hud-grid-scan,
+          .hud-reticle-pulse,
+          .hud-edge-sweep-l,
+          .hud-edge-sweep-r,
+          .hud-letter-boot,
+          .hud-dash-flow,
+          .hud-neon-flicker,
+          .hud-hash-wave,
+          .hud-dot-pulse,
+          .hud-wire-pulse,
+          .hud-node-ping,
+          .hud-halo-spin,
+          .hud-emblem-breathe,
+          .hud-head-trace,
+          .hud-ekg-draw,
+          .hud-radar-inner,
+          .hud-radar-outer,
+          .hud-status-pulse,
+          .hud-panel-beam,
+          .hud-bar-shimmer,
+          .hud-chevron-l,
+          .hud-chevron-r,
+          .hud-launch-sweep,
+          .hud-launch-aura {
+            animation: none !important;
+          }
+        }
+      `}</style>
+
       {/* Subtle coordinate grid & scanlines */}
       <div
         className="pointer-events-none absolute inset-0 opacity-[0.26]"
@@ -742,6 +1002,15 @@ const Overlay: React.FC<OverlayProps> = ({ active, onActivate }) => {
           backgroundImage:
             'linear-gradient(rgba(34,211,238,0.08) 1px, transparent 1px), linear-gradient(90deg, rgba(34,211,238,0.08) 1px, transparent 1px)',
           backgroundSize: '48px 48px',
+        }}
+        aria-hidden="true"
+      />
+      {/* Slow vertical radar scanline sweep */}
+      <div
+        className="hud-grid-scan pointer-events-none absolute inset-x-0 top-0 h-28"
+        style={{
+          background:
+            'linear-gradient(180deg, transparent 0%, rgba(34,211,238,0.06) 65%, rgba(103,232,249,0.22) 98%, transparent 100%)',
         }}
         aria-hidden="true"
       />
@@ -758,15 +1027,19 @@ const Overlay: React.FC<OverlayProps> = ({ active, onActivate }) => {
       <div className="pointer-events-none fixed inset-3 sm:inset-5 hidden sm:block" aria-hidden="true">
         <div className="absolute inset-0 border border-cyan-500/12" />
         {/* Top-left reticle */}
-        <span className="absolute top-0 left-0 h-8 w-8 border-t-2 border-l-2 border-cyan-400/75" />
-        <span className="absolute top-1.5 left-12 h-[1px] w-24 bg-gradient-to-r from-cyan-400/60 to-transparent" />
+        <span className="hud-reticle-pulse absolute top-0 left-0 h-8 w-8 border-t-2 border-l-2 border-cyan-400/80" />
+        <span className="absolute top-1.5 left-12 h-[1px] w-24 overflow-hidden bg-cyan-400/20">
+          <span className="hud-edge-sweep-l block h-full w-10 bg-gradient-to-r from-transparent via-cyan-200 to-transparent" />
+        </span>
         {/* Top-right reticle */}
-        <span className="absolute top-0 right-0 h-8 w-8 border-t-2 border-r-2 border-cyan-400/75" />
-        <span className="absolute top-1.5 right-12 h-[1px] w-24 bg-gradient-to-l from-cyan-400/60 to-transparent" />
+        <span className="hud-reticle-pulse absolute top-0 right-0 h-8 w-8 border-t-2 border-r-2 border-cyan-400/80" style={{ animationDelay: '-0.9s' }} />
+        <span className="absolute top-1.5 right-12 h-[1px] w-24 overflow-hidden bg-cyan-400/20">
+          <span className="hud-edge-sweep-r block h-full w-10 bg-gradient-to-l from-transparent via-cyan-200 to-transparent" />
+        </span>
         {/* Bottom-left reticle */}
-        <span className="absolute bottom-0 left-0 h-8 w-8 border-b-2 border-l-2 border-cyan-400/75" />
+        <span className="hud-reticle-pulse absolute bottom-0 left-0 h-8 w-8 border-b-2 border-l-2 border-cyan-400/80" style={{ animationDelay: '-1.9s' }} />
         {/* Bottom-right reticle */}
-        <span className="absolute bottom-0 right-0 h-8 w-8 border-b-2 border-r-2 border-cyan-400/75" />
+        <span className="hud-reticle-pulse absolute bottom-0 right-0 h-8 w-8 border-b-2 border-r-2 border-cyan-400/80" style={{ animationDelay: '-2.8s' }} />
       </div>
 
       {/* Main scrollable container (fits cleanly on desktop viewports) */}
@@ -774,7 +1047,7 @@ const Overlay: React.FC<OverlayProps> = ({ active, onActivate }) => {
         {/* ─── TOP HERO HEADER ─── */}
         <header className="flex flex-col items-center shrink-0">
           {/* Neon Outlined Display Title */}
-          <div className="w-full max-w-[680px]">
+          <div className="hud-neon-flicker w-full max-w-[680px]">
             <svg
               viewBox="0 0 760 88"
               className="w-full h-auto overflow-visible"
@@ -788,6 +1061,13 @@ const Overlay: React.FC<OverlayProps> = ({ active, onActivate }) => {
                   <stop offset="62%" stopColor="#a78bfa" />
                   <stop offset="100%" stopColor="#c084fc" />
                 </linearGradient>
+                <linearGradient id="heroTitleShimmer" x1="-30%" y1="0%" x2="15%" y2="0%">
+                  <stop offset="0%" stopColor="rgba(255,255,255,0)" />
+                  <stop offset="50%" stopColor="rgba(224,242,254,0.95)" />
+                  <stop offset="100%" stopColor="rgba(255,255,255,0)" />
+                  <animate attributeName="x1" values="-45%;125%" dur="4.2s" repeatCount="indefinite" />
+                  <animate attributeName="x2" values="-5%;165%" dur="4.2s" repeatCount="indefinite" />
+                </linearGradient>
                 <filter id="heroTitleGlow" x="-10%" y="-40%" width="120%" height="180%">
                   <feGaussianBlur stdDeviation="3.2" result="blur" />
                   <feMerge>
@@ -796,6 +1076,7 @@ const Overlay: React.FC<OverlayProps> = ({ active, onActivate }) => {
                   </feMerge>
                 </filter>
               </defs>
+              {/* Primary glowing neon outline with letter-by-letter power-on */}
               <text
                 x="50%"
                 y="64"
@@ -812,16 +1093,44 @@ const Overlay: React.FC<OverlayProps> = ({ active, onActivate }) => {
                   letterSpacing: '0.11em',
                 }}
               >
-                MY MICKEY AI
+                {'MY MICKEY AI'.split('').map((ch, idx) => (
+                  <tspan
+                    key={`t-${idx}`}
+                    className="hud-letter-boot"
+                    style={{ animationDelay: `${0.06 + idx * 0.065}s` }}
+                  >
+                    {ch}
+                  </tspan>
+                ))}
               </text>
+              {/* Flowing dashed inner electric filament */}
               <text
                 x="50%"
                 y="64"
                 textAnchor="middle"
                 fill="none"
-                stroke="rgba(226, 248, 255, 0.55)"
+                stroke="rgba(226, 248, 255, 0.58)"
                 strokeWidth="0.9"
                 strokeDasharray="6 3"
+                className="hud-dash-flow"
+                style={{
+                  fontFamily: "'Orbitron', ui-sans-serif, sans-serif",
+                  fontSize: '64px',
+                  fontWeight: 700,
+                  letterSpacing: '0.11em',
+                }}
+              >
+                MY MICKEY AI
+              </text>
+              {/* Traveling electric shimmer highlight across title outline */}
+              <text
+                x="50%"
+                y="64"
+                textAnchor="middle"
+                fill="none"
+                stroke="url(#heroTitleShimmer)"
+                strokeWidth="2.2"
+                strokeLinejoin="round"
                 style={{
                   fontFamily: "'Orbitron', ui-sans-serif, sans-serif",
                   fontSize: '64px',
@@ -838,9 +1147,21 @@ const Overlay: React.FC<OverlayProps> = ({ active, onActivate }) => {
           <div className="mt-0.5 flex items-center justify-center gap-2 sm:gap-3 w-full max-w-[540px]">
             <div className="flex items-center gap-1.5 flex-1 justify-end">
               <span className="hidden sm:inline-block h-[1px] flex-1 bg-gradient-to-r from-transparent to-cyan-400/70" />
-              <span className="text-[10px] tracking-[0.18em] text-cyan-300/75 font-bold select-none">\\\\\</span>
-              <span className="h-[1.5px] w-6 sm:w-10 bg-cyan-400/80" />
-              <span className="h-2 w-2 rounded-full bg-emerald-400 shadow-[0_0_8px_#34d399]" />
+              <span className="inline-flex text-[10px] tracking-[0.14em] text-cyan-300 font-bold select-none" aria-hidden="true">
+                {[0, 1, 2, 3, 4].map(i => (
+                  <span
+                    key={`lh-${i}`}
+                    className="hud-hash-wave"
+                    style={{ animationDelay: `${(4 - i) * 0.16}s` }}
+                  >
+                    \
+                  </span>
+                ))}
+              </span>
+              <span className="h-[1.5px] w-6 sm:w-10 overflow-hidden bg-cyan-400/45 relative">
+                <span className="hud-edge-sweep-r block h-full w-5 bg-cyan-200 shadow-[0_0_6px_#67e8f9]" style={{ animationDuration: '2.2s' }} />
+              </span>
+              <span className="hud-dot-pulse h-2 w-2 rounded-full bg-emerald-400 shadow-[0_0_8px_#34d399]" />
             </div>
             <span
               className="text-sm sm:text-base font-bold tracking-[0.14em] bg-gradient-to-r from-emerald-300 via-cyan-200 to-violet-300 bg-clip-text text-transparent whitespace-nowrap"
@@ -849,9 +1170,21 @@ const Overlay: React.FC<OverlayProps> = ({ active, onActivate }) => {
               My Mickey AI
             </span>
             <div className="flex items-center gap-1.5 flex-1">
-              <span className="h-2 w-2 rounded-full bg-violet-400 shadow-[0_0_8px_#a855f7]" />
-              <span className="h-[1.5px] w-6 sm:w-10 bg-violet-400/80" />
-              <span className="text-[10px] tracking-[0.18em] text-violet-300/75 font-bold select-none">/////</span>
+              <span className="hud-dot-pulse h-2 w-2 rounded-full bg-violet-400 shadow-[0_0_8px_#a855f7]" style={{ animationDelay: '-1s' }} />
+              <span className="h-[1.5px] w-6 sm:w-10 overflow-hidden bg-violet-400/45 relative">
+                <span className="hud-edge-sweep-l block h-full w-5 bg-violet-200 shadow-[0_0_6px_#c084fc]" style={{ animationDuration: '2.2s' }} />
+              </span>
+              <span className="inline-flex text-[10px] tracking-[0.14em] text-violet-300 font-bold select-none" aria-hidden="true">
+                {[0, 1, 2, 3, 4].map(i => (
+                  <span
+                    key={`rh-${i}`}
+                    className="hud-hash-wave"
+                    style={{ animationDelay: `${i * 0.16}s` }}
+                  >
+                    /
+                  </span>
+                ))}
+              </span>
               <span className="hidden sm:inline-block h-[1px] flex-1 bg-gradient-to-l from-transparent to-violet-400/70" />
             </div>
           </div>
@@ -860,12 +1193,16 @@ const Overlay: React.FC<OverlayProps> = ({ active, onActivate }) => {
           <div className="mt-2 sm:mt-1 flex w-full flex-col lg:flex-row items-center justify-between gap-2.5 lg:gap-4 px-1">
             {/* Left Pill Badge */}
             <div className="inline-flex items-center gap-2.5 rounded-full border border-cyan-400/45 bg-[#081224]/85 px-4 py-1.5 shadow-[0_0_18px_rgba(34,211,238,0.16),inset_0_0_12px_rgba(168,85,247,0.16)] lg:min-w-[270px] justify-center">
-              <span className="h-2 w-2 rounded-full bg-fuchsia-400 shadow-[0_0_8px_#e879f9] animate-pulse" />
+              <span className="relative flex h-2 w-2 items-center justify-center">
+                <span className="absolute inline-flex h-full w-full rounded-full bg-fuchsia-400 opacity-75 animate-ping" />
+                <span className="relative inline-flex h-2 w-2 rounded-full bg-fuchsia-400 shadow-[0_0_8px_#e879f9]" />
+              </span>
               <span className="text-[10px] sm:text-[11px] font-semibold tracking-[0.16em] text-cyan-100 whitespace-nowrap">
                 VISITOR INTELLIGENCE OVERLAY
               </span>
-              <svg viewBox="0 0 32 16" className="h-3.5 w-6 text-cyan-300 shrink-0" fill="none" stroke="currentColor" strokeWidth="1.7" aria-hidden="true">
-                <path d="M1 9 H7 L10 3 L14 14 L18 6 L21 10 L24 9 H31" strokeLinecap="round" strokeLinejoin="round" />
+              <svg viewBox="0 0 32 16" className="h-3.5 w-6 text-cyan-300 shrink-0 overflow-visible" fill="none" stroke="currentColor" strokeWidth="1.7" aria-hidden="true">
+                <path d="M1 9 H7 L10 3 L14 14 L18 6 L21 10 L24 9 H31" strokeOpacity="0.25" strokeLinecap="round" strokeLinejoin="round" />
+                <path d="M1 9 H7 L10 3 L14 14 L18 6 L21 10 L24 9 H31" pathLength={100} className="hud-ekg-draw" stroke="#67e8f9" strokeLinecap="round" strokeLinejoin="round" />
               </svg>
             </div>
 
@@ -878,30 +1215,38 @@ const Overlay: React.FC<OverlayProps> = ({ active, onActivate }) => {
             <div
               className={`inline-flex items-center gap-2 rounded-full px-4 py-1.5 border lg:min-w-[140px] justify-center transition-colors ${
                 isLiveBadge
-                  ? 'border-emerald-400/60 bg-emerald-950/50 text-emerald-300 shadow-[0_0_18px_rgba(16,185,129,0.28)]'
+                  ? 'hud-status-pulse border-emerald-400/65 bg-emerald-950/50 text-emerald-300 shadow-[0_0_18px_rgba(16,185,129,0.28)]'
                   : isLimitedBadge
                   ? 'border-amber-400/55 bg-amber-950/40 text-amber-300 shadow-[0_0_18px_rgba(245,158,11,0.22)]'
                   : 'border-cyan-400/50 bg-cyan-950/45 text-cyan-300 shadow-[0_0_18px_rgba(34,211,238,0.22)]'
               }`}
             >
-              <span
-                className={`h-2 w-2 rounded-full animate-pulse ${
-                  isLiveBadge
-                    ? 'bg-emerald-400 shadow-[0_0_8px_#34d399]'
-                    : isLimitedBadge
-                    ? 'bg-amber-400 shadow-[0_0_8px_#fbbf24]'
-                    : 'bg-cyan-400 shadow-[0_0_8px_#22d3ee]'
-                }`}
-              />
+              <span className="relative flex h-2 w-2 items-center justify-center">
+                <span
+                  className={`absolute inline-flex h-full w-full rounded-full opacity-75 animate-ping ${
+                    isLiveBadge ? 'bg-emerald-400' : isLimitedBadge ? 'bg-amber-400' : 'bg-cyan-400'
+                  }`}
+                />
+                <span
+                  className={`relative inline-flex h-2 w-2 rounded-full ${
+                    isLiveBadge
+                      ? 'bg-emerald-400 shadow-[0_0_8px_#34d399]'
+                      : isLimitedBadge
+                      ? 'bg-amber-400 shadow-[0_0_8px_#fbbf24]'
+                      : 'bg-cyan-400 shadow-[0_0_8px_#22d3ee]'
+                  }`}
+                />
+              </span>
               <span className="text-[10px] sm:text-[11px] font-bold tracking-[0.18em] whitespace-nowrap">
                 {sectionState}
               </span>
-              <svg viewBox="0 0 20 16" className="h-3.5 w-4 shrink-0" fill="none" stroke="currentColor" strokeWidth="1.6" aria-hidden="true">
+              <svg viewBox="0 0 20 16" className="h-3.5 w-4 shrink-0 overflow-visible" fill="none" stroke="currentColor" strokeWidth="1.6" aria-hidden="true">
                 <circle cx="10" cy="8" r="1.6" fill="currentColor" />
-                <path d="M6.5 4.8 A5 5 0 0 0 6.5 11.2" strokeLinecap="round" />
-                <path d="M13.5 4.8 A5 5 0 0 1 13.5 11.2" strokeLinecap="round" />
-                <path d="M3.8 2.6 A8.5 8.5 0 0 0 3.8 13.4" strokeLinecap="round" strokeOpacity="0.65" />
-                <path d="M16.2 2.6 A8.5 8.5 0 0 1 16.2 13.4" strokeLinecap="round" strokeOpacity="0.65" />
+                <circle cx="10" cy="8" r="2.2" fill="none" stroke="currentColor" strokeWidth="0.9" className="hud-node-ping" style={{ animationDuration: '2s', transformOrigin: '10px 8px' }} />
+                <path d="M6.5 4.8 A5 5 0 0 0 6.5 11.2" strokeLinecap="round" className="hud-radar-inner" />
+                <path d="M13.5 4.8 A5 5 0 0 1 13.5 11.2" strokeLinecap="round" className="hud-radar-inner" />
+                <path d="M3.8 2.6 A8.5 8.5 0 0 0 3.8 13.4" strokeLinecap="round" className="hud-radar-outer" />
+                <path d="M16.2 2.6 A8.5 8.5 0 0 1 16.2 13.4" strokeLinecap="round" className="hud-radar-outer" />
               </svg>
             </div>
           </div>
@@ -912,20 +1257,34 @@ const Overlay: React.FC<OverlayProps> = ({ active, onActivate }) => {
           aria-label="Live visitor intelligence"
           className="my-4 lg:my-5 grid grid-cols-1 lg:grid-cols-3 gap-4 xl:gap-5 items-stretch"
         >
-          {panelGroups.map(group => {
+          {panelGroups.map((group, groupIndex) => {
             const theme = PANEL_THEMES[group.theme];
             return (
               <div
                 key={group.title}
-                className="relative p-[1.5px] flex flex-col"
+                className="relative p-[1.5px] flex flex-col overflow-hidden"
                 style={{
                   clipPath: CHAMFER_CLIP,
                   background: theme.borderOuter,
                   boxShadow: theme.glowShadow,
                 }}
               >
+                {/* Moving light-beam trace along top chamfered edge */}
+                <span
+                  className="hud-panel-beam pointer-events-none absolute top-0 left-0 h-[2.5px] w-2/3 z-20"
+                  style={{
+                    animationDelay: `${groupIndex * 1.4}s`,
+                    background:
+                      group.theme === 'cyan'
+                        ? 'linear-gradient(90deg, transparent 0%, rgba(165,243,252,0.95) 50%, transparent 100%)'
+                        : group.theme === 'green'
+                        ? 'linear-gradient(90deg, transparent 0%, rgba(110,231,183,0.95) 50%, transparent 100%)'
+                        : 'linear-gradient(90deg, transparent 0%, rgba(216,180,254,0.95) 50%, transparent 100%)',
+                  }}
+                  aria-hidden="true"
+                />
                 <div
-                  className="relative flex flex-1 flex-col bg-[#060f1d]/95 backdrop-blur-md p-3.5 sm:p-4"
+                  className="relative flex flex-1 flex-col bg-[#060f1d]/95 backdrop-blur-md p-3.5 sm:p-4 overflow-hidden"
                   style={{ clipPath: CHAMFER_CLIP }}
                 >
                   {/* Decorative glowing top-corner tabs */}
@@ -937,7 +1296,13 @@ const Overlay: React.FC<OverlayProps> = ({ active, onActivate }) => {
                     <h2 className={`text-[10.5px] sm:text-[11px] font-bold tracking-[0.18em] uppercase ${theme.headerText}`}>
                       {group.title}
                     </h2>
-                    <span className={`mt-1.5 block h-[1px] w-full bg-gradient-to-r ${theme.accentLine}`} />
+                    <span className={`mt-1.5 relative block h-[1px] w-full overflow-hidden bg-gradient-to-r ${theme.accentLine}`}>
+                      <span
+                        className="hud-panel-beam absolute inset-y-0 left-0 w-1/3 bg-gradient-to-r from-transparent via-white/90 to-transparent"
+                        style={{ animationDelay: `${groupIndex * 1.4 + 0.6}s` }}
+                        aria-hidden="true"
+                      />
+                    </span>
                   </div>
 
                   {/* 3 Stacked Diagnostic Rows */}
@@ -1033,9 +1398,11 @@ const Overlay: React.FC<OverlayProps> = ({ active, onActivate }) => {
                               <div className="flex flex-col items-end shrink-0 gap-1 w-24">
                                 <div className="h-1.5 w-full rounded-full bg-slate-800/90 overflow-hidden border border-white/10">
                                   <div
-                                    className="h-full rounded-full bg-gradient-to-r from-violet-400 via-cyan-400 to-emerald-400 shadow-[0_0_8px_rgba(34,211,238,0.6)] transition-all duration-700"
+                                    className="relative overflow-hidden h-full rounded-full bg-gradient-to-r from-violet-400 via-cyan-400 to-emerald-400 shadow-[0_0_8px_rgba(34,211,238,0.6)] transition-all duration-700"
                                     style={{ width: `${speedRatio}%` }}
-                                  />
+                                  >
+                                    <span className="hud-bar-shimmer pointer-events-none absolute inset-y-0 left-0 w-1/2 bg-gradient-to-r from-transparent via-white/75 to-transparent" />
+                                  </div>
                                 </div>
                                 <span className="text-[9px] text-slate-400 tracking-wider">Connect Speed</span>
                               </div>
@@ -1053,15 +1420,19 @@ const Overlay: React.FC<OverlayProps> = ({ active, onActivate }) => {
                               <div className="flex flex-col gap-1.5 shrink-0 w-20" aria-hidden="true">
                                 <div className="h-1.5 w-full rounded-full bg-slate-800/90 overflow-hidden border border-white/10">
                                   <div
-                                    className="h-full rounded-full bg-gradient-to-r from-violet-400 to-cyan-400 shadow-[0_0_6px_rgba(168,85,247,0.6)]"
+                                    className="relative overflow-hidden h-full rounded-full bg-gradient-to-r from-violet-400 to-cyan-400 shadow-[0_0_6px_rgba(168,85,247,0.6)]"
                                     style={{ width: `${coresRatio}%` }}
-                                  />
+                                  >
+                                    <span className="hud-bar-shimmer pointer-events-none absolute inset-y-0 left-0 w-1/2 bg-gradient-to-r from-transparent via-white/70 to-transparent" style={{ animationDelay: '-0.8s' }} />
+                                  </div>
                                 </div>
                                 <div className="h-1.5 w-full rounded-full bg-slate-800/90 overflow-hidden border border-white/10">
                                   <div
-                                    className="h-full rounded-full bg-gradient-to-r from-fuchsia-400 to-emerald-400 shadow-[0_0_6px_rgba(52,211,153,0.5)]"
+                                    className="relative overflow-hidden h-full rounded-full bg-gradient-to-r from-fuchsia-400 to-emerald-400 shadow-[0_0_6px_rgba(52,211,153,0.5)]"
                                     style={{ width: `${memoryRatio}%` }}
-                                  />
+                                  >
+                                    <span className="hud-bar-shimmer pointer-events-none absolute inset-y-0 left-0 w-1/2 bg-gradient-to-r from-transparent via-white/70 to-transparent" style={{ animationDelay: '-1.7s' }} />
+                                  </div>
                                 </div>
                               </div>
                             </div>
@@ -1128,8 +1499,10 @@ const Overlay: React.FC<OverlayProps> = ({ active, onActivate }) => {
               }`}
               aria-hidden="true"
             >
-              <span className="h-[1.5px] w-16 md:w-28 bg-gradient-to-r from-transparent to-cyan-400" />
-              <span className="h-3 w-3 rotate-45 border-t-2 border-r-2 border-cyan-300 shadow-[0_0_8px_rgba(34,211,238,0.8)]" />
+              <span className="relative overflow-hidden h-[1.5px] w-16 md:w-28 bg-gradient-to-r from-transparent to-cyan-400/75">
+                <span className="hud-edge-sweep-l block h-full w-10 bg-gradient-to-r from-transparent via-white to-transparent" style={{ animationDuration: '2s' }} />
+              </span>
+              <span className="hud-chevron-l h-3 w-3 rotate-45 border-t-2 border-r-2 border-cyan-300 shadow-[0_0_8px_rgba(34,211,238,0.85)]" />
             </div>
 
             <button
@@ -1137,32 +1510,37 @@ const Overlay: React.FC<OverlayProps> = ({ active, onActivate }) => {
               onClick={onActivate}
               className={`group relative p-[1.5px] transition-all duration-300 ${
                 active && sequenceComplete
-                  ? 'opacity-100 translate-y-0 scale-100'
+                  ? 'hud-launch-aura opacity-100 translate-y-0 scale-100'
                   : 'opacity-0 translate-y-2 scale-95 pointer-events-none'
               }`}
               style={{
                 clipPath: 'polygon(12px 0, calc(100% - 12px) 0, 100% 50%, calc(100% - 12px) 100%, 12px 100%, 0 50%)',
                 background: 'linear-gradient(90deg, #22d3ee 0%, #34d399 50%, #a855f7 100%)',
-                boxShadow: '0 0 28px rgba(34,211,238,0.35), 0 0 18px rgba(52,211,153,0.22)',
               }}
               aria-label="Meet Mickey AI and open the workspace"
               aria-hidden={!active || !sequenceComplete}
               tabIndex={active && sequenceComplete ? 0 : -1}
             >
               <span
-                className="flex items-center gap-2.5 bg-[#081626]/95 px-7 sm:px-9 py-2.5 text-xs sm:text-sm font-bold tracking-[0.22em] text-cyan-100 uppercase transition-colors group-hover:bg-[#0c2238] group-hover:text-white"
+                className="relative overflow-hidden flex items-center gap-2.5 bg-[#081626]/95 px-7 sm:px-9 py-2.5 text-xs sm:text-sm font-bold tracking-[0.22em] text-cyan-100 uppercase transition-colors group-hover:bg-[#0c2238] group-hover:text-white"
                 style={{
                   clipPath: 'polygon(11px 0, calc(100% - 11px) 0, 100% 50%, calc(100% - 11px) 100%, 11px 100%, 0 50%)',
                   fontFamily: "'Orbitron', ui-sans-serif, sans-serif",
                 }}
               >
+                {active && sequenceComplete && (
+                  <span
+                    className="hud-launch-sweep pointer-events-none absolute inset-y-0 left-0 w-1/3 bg-gradient-to-r from-transparent via-cyan-200/35 to-transparent"
+                    aria-hidden="true"
+                  />
+                )}
                 <ArrowUp
                   size={16}
                   strokeWidth={2.2}
-                  className="text-emerald-300 transition-transform group-hover:-translate-y-0.5"
+                  className="relative text-emerald-300 transition-transform group-hover:-translate-y-0.5"
                   aria-hidden="true"
                 />
-                <span>MEET MICKEY AI</span>
+                <span className="relative">MEET MICKEY AI</span>
               </span>
             </button>
 
@@ -1173,8 +1551,10 @@ const Overlay: React.FC<OverlayProps> = ({ active, onActivate }) => {
               }`}
               aria-hidden="true"
             >
-              <span className="h-3 w-3 -rotate-45 border-t-2 border-l-2 border-cyan-300 shadow-[0_0_8px_rgba(34,211,238,0.8)]" />
-              <span className="h-[1.5px] w-16 md:w-28 bg-gradient-to-l from-transparent to-cyan-400" />
+              <span className="hud-chevron-r h-3 w-3 -rotate-45 border-t-2 border-l-2 border-cyan-300 shadow-[0_0_8px_rgba(34,211,238,0.85)]" />
+              <span className="relative overflow-hidden h-[1.5px] w-16 md:w-28 bg-gradient-to-l from-transparent to-cyan-400/75">
+                <span className="hud-edge-sweep-r block h-full w-10 bg-gradient-to-l from-transparent via-white to-transparent" style={{ animationDuration: '2s' }} />
+              </span>
             </div>
           </div>
         </footer>
