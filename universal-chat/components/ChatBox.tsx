@@ -1609,12 +1609,10 @@ const ChatBox: React.FC<ChatBoxProps> = ({
     setSpeakingMessageId(messageId);
 
     try {
-      // Call ElevenLabs TTS API
+      // Call TTS API (returns 204 in preview mode to use browser speech synthesis)
       const response = await ttsService.synthesize(text, voiceConfig.voiceId);
 
-      if (!response.ok) {
-        // Fallback to browser speech synthesis if API fails
-        console.warn('ElevenLabs TTS failed, using browser fallback');
+      if (!response.ok || response.status === 204) {
         setIsTTSLoading(null);
         const utterance = new SpeechSynthesisUtterance(text);
         utterance.rate = 1;

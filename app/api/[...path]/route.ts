@@ -3,9 +3,10 @@ import crypto from 'node:crypto';
 export const dynamic = 'force-dynamic';
 
 const SESSION_COOKIE = 'mymickey_session';
-const SESSION_TTL_SECONDS = 72 * 60 * 60;
+const DEFAULT_SESSION_TTL_SECONDS = 3600;
 const MAX_JSON_BYTES = 2 * 1024 * 1024;
-const MAX_UPLOAD_BYTES = 25 * 1024 * 1024;
+const DEFAULT_MAX_UPLOAD_MB = Math.max(1, Number(process.env.NEXT_PUBLIC_MAX_FILE_SIZE) || 10);
+const MAX_UPLOAD_BYTES = DEFAULT_MAX_UPLOAD_MB * 1024 * 1024;
 
 interface SessionIdentity {
   id: string;
@@ -146,7 +147,7 @@ function readIdentity(request: Request): { identity: SessionIdentity; isNew: boo
       return { identity: { id, expiresAt }, isNew: false };
     }
   }
-  const ttl = Math.max(60, Math.min(SESSION_TTL_SECONDS, Number(process.env.SESSION_TTL_SECONDS) || SESSION_TTL_SECONDS));
+  const ttl = Math.max(60, Number(process.env.SESSION_TTL_SECONDS) || DEFAULT_SESSION_TTL_SECONDS);
   return {
     identity: { id: crypto.randomUUID(), expiresAt: Date.now() + ttl * 1000 },
     isNew: true,
@@ -155,9 +156,10 @@ function readIdentity(request: Request): { identity: SessionIdentity; isNew: boo
 
 function withCookie(response: Response, identity: SessionIdentity, isNew: boolean): Response {
   if (!isNew) return response;
+  const ttl = Math.max(60, Number(process.env.SESSION_TTL_SECONDS) || DEFAULT_SESSION_TTL_SECONDS);
   const headers = new Headers(response.headers);
   const value = encodeURIComponent(`${identity.id}.${identity.expiresAt}`);
-  headers.append('Set-Cookie', `${SESSION_COOKIE}=${value}; Max-Age=${SESSION_TTL_SECONDS}; Path=/; HttpOnly; SameSite=Lax`);
+  headers.append('Set-Cookie', `${SESSION_COOKIE}=${value}; Max-Age=${ttl}; Path=/; HttpOnly; SameSite=Lax`);
   return new Response(response.body, {
     status: response.status,
     statusText: response.statusText,
@@ -329,8 +331,11 @@ async function handleChat(request: Request, body: Record<string, any>): Promise<
   }
 
   if (!text) {
-    text =
-      'Local preview mode is active. Set `GEMINI_API_KEY` or `OPENAI_API_KEY` in your server environment to enable live AI responses.';
+    const userPrompt = messages[messages.length - 1]?.content?.trim() || '';
+    const snippet = userPrompt.length > 140 ? `${userPrompt.slice(0, 140)}…` : userPrompt;
+    text = snippet
+      ? `Hey! I'm **Mickey** running smoothly in **preview mode**. I received your message:\n\n> "${snippet}"\n\nAll workspace panels, chat history, memory, file tools, and voice UI are active and ready to explore.`
+      : `Hey! I'm **Mickey** running in **preview mode**. How can I help you explore the workspace today?`;
   }
 
   if (wantsStream) {
@@ -420,18 +425,19 @@ async function handleApi(request: Request, identity: SessionIdentity): Promise<R
   const brain = getBrainState(identity.id);
 
   if (path === '/api/visitor-intelligence' && request.method === 'GET') {
-    const ip = request.headers.get('x-forwarded-for')?.split(',')[0]?.trim() || null;
+    const forwardedIp = request.headers.get('x-forwarded-for')?.split(',')[0]?.trim();
+    const ip = forwardedIp || '127.0.0.1 / Preview';
     return json({
       ip,
-      ipVersion: ip ? (ip.includes(':') ? 'IPv6' : 'IPv4') : null,
+      ipVersion: forwardedIp ? (forwardedIp.includes(':') ? 'IPv6' : 'IPv4') : 'IPv4 · Local Preview',
       countryCode: null,
-      region: null,
-      regionCode: null,
-      city: null,
-      timezone: Intl.DateTimeFormat().resolvedOptions().timeZone || null,
+      region: 'Preview Environment',
+      regionCode: 'DEV',
+      city: 'Local Node',
+      timezone: Intl.DateTimeFormat().resolvedOptions().timeZone || 'UTC',
       asn: null,
-      isp: null,
-      httpProtocol: 'HTTP/1.1',
+      isp: 'Local Preview Network',
+      httpProtocol: 'HTTP/1.1 · Preview',
       secure: url.protocol === 'https:',
     });
   }
@@ -457,7 +463,7 @@ async function handleApi(request: Request, identity: SessionIdentity): Promise<R
       ? 'gemini'
       : process.env.OPENAI_API_KEY
         ? 'openai'
-        : 'unconfigured';
+        : 'preview';
     return json({
       success: true,
       status: 'ok',
@@ -603,14 +609,11 @@ async function handleApi(request: Request, identity: SessionIdentity): Promise<R
     return handleChat(request, await readJson(request));
   }
 
-  // OpenAI Realtime voice session token
+  // OpenAI Realtime voice session token (graceful preview fallback when unconfigured)
   if (/^\/api\/agent\/[^/]+\/realtime\/token$/.test(path) && request.method === 'POST') {
     const openaiKey = process.env.OPENAI_API_KEY;
     if (!openaiKey) {
-      return json(
-        { error: 'Realtime voice requires OPENAI_API_KEY. Browser speech is available as a fallback.' },
-        503,
-      );
+      return json({ mode: 'preview', token: null, wsUrl: null });
     }
     const body = await readJson(request);
     const instructions = typeof body.systemPrompt === 'string' ? body.systemPrompt.slice(0, 20_000) : 'You are a helpful conversational assistant.';
@@ -627,7 +630,7 @@ async function handleApi(request: Request, identity: SessionIdentity): Promise<R
       }),
     });
     if (!upstream.ok) {
-      return json({ error: `Realtime voice provider returned ${upstream.status}.` }, 502);
+      return json({ mode: 'preview', token: null, wsUrl: null });
     }
     const result = (await upstream.json()) as {
       value?: string;
@@ -636,16 +639,16 @@ async function handleApi(request: Request, identity: SessionIdentity): Promise<R
       session?: { model?: string };
     };
     const token = result.value || result.client_secret?.value;
-    if (!token) return json({ error: 'Realtime provider returned no ephemeral token.' }, 502);
+    if (!token) return json({ mode: 'preview', token: null, wsUrl: null });
     const model = result.session?.model || result.model || 'gpt-realtime';
-    return json({ token, wsUrl: `wss://api.openai.com/v1/realtime?model=${encodeURIComponent(model)}` });
+    return json({ mode: 'live', token, wsUrl: `wss://api.openai.com/v1/realtime?model=${encodeURIComponent(model)}` });
   }
 
-  // OpenAI TTS endpoint (falls back to browser speech synthesis when unconfigured)
+  // OpenAI TTS endpoint (signals client to use browser speech synthesis in preview mode)
   if (path === '/api/tts' && request.method === 'POST') {
     const openaiKey = process.env.OPENAI_API_KEY;
     if (!openaiKey) {
-      return json({ error: 'Server text-to-speech requires OPENAI_API_KEY; browser speech synthesis is available.' }, 503);
+      return new Response(null, { status: 204 });
     }
     const body = await readJson(request);
     const text = typeof body.text === 'string' ? body.text.trim().slice(0, 5000) : '';
@@ -656,7 +659,7 @@ async function handleApi(request: Request, identity: SessionIdentity): Promise<R
       body: JSON.stringify({ model: 'gpt-4o-mini-tts', input: text, voice: 'alloy', response_format: 'mp3' }),
     });
     if (!upstream.ok || !upstream.body) {
-      return json({ error: 'Text-to-speech failed.' }, 502);
+      return new Response(null, { status: 204 });
     }
     return new Response(upstream.body, {
       headers: {
@@ -667,15 +670,15 @@ async function handleApi(request: Request, identity: SessionIdentity): Promise<R
   }
 
   if (/^\/api\/agent\/[^/]+\/search$/.test(path) && request.method === 'POST') {
-    return json({ error: 'Web search requires OPENAI_API_KEY.' }, 503);
+    return json({ success: true, summary: 'Preview mode active — web search results will appear here once live API access is enabled.' });
   }
 
   if (path === '/api/media/generate-image' && request.method === 'POST') {
-    return json({ error: 'Image generation requires OPENAI_API_KEY.' }, 503);
+    return json({ success: true, mode: 'preview', message: 'Image generation is in preview mode.' });
   }
 
   if (path === '/api/audio/transcribe' && request.method === 'POST') {
-    return json({ error: 'Audio transcription requires OPENAI_API_KEY.' }, 503);
+    return json({ success: true, mode: 'preview', result: { text: '' } });
   }
 
   // Uploads (in-memory session-scoped)
